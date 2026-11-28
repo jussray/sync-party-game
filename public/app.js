@@ -123,11 +123,18 @@ function recordCardHtml() {
   return `<div class="record-card"><span class="record-title">YOUR RECORD</span><span>Games <b>${r.games}</b></span><span>Wins <b>${r.wins || 0}</b></span><span>Best room sync <b>${r.bestSync || 0}%</b></span></div>`;
 }
 function noteGameResult(state, me, roomSync) {
-  // Count each finished game once per tab: the results state hash identifies this game instance.
+  // Count each finished game exactly once. The guard value must stay stable for
+  // the whole results phase: keying it by state.stateHash re-arms on EVERY
+  // commit during results (a player leaving or rejoining mints a new hash), so
+  // one finished game could be counted again and again. The finished game's own
+  // signature — room, per-round sync history, final scores — cannot change once
+  // the game is over. localStorage (not sessionStorage) so the guard also holds
+  // across tabs and reloads of the results screen.
+  const signature = [state.code, (state.syncHistory || []).join("."), state.players.map((player) => `${player.id}:${state.scores[player.id] || 0}`).join(",")].join("|");
   const key = `sync.record.counted.${state.code}`;
   try {
-    if (sessionStorage.getItem(key) === state.stateHash) return;
-    sessionStorage.setItem(key, state.stateHash);
+    if (localStorage.getItem(key) === signature) return;
+    localStorage.setItem(key, signature);
   } catch { return; }
   const r = record();
   const high = Math.max(...state.players.map((player) => state.scores[player.id] || 0));
@@ -155,6 +162,7 @@ async function copyResultText(value) {
   if (!copied) throw new Error("Copy is unavailable in this browser.");
 }
 function closeSocket() {
+  stopPendingPick();
   if (socket) { socket.onclose = null; socket.close(); socket = null; }
   clearInterval(timerHandle);
   timerHandle = null;
@@ -246,12 +254,44 @@ function connect(code) {
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.type === "STATE") { serverOffset = message.serverTime - Date.now(); roomState = message.state; renderRoom(code, me); }
-    if (message.type === "ERROR") notify(message.error);
+    if (message.type === "ERROR") {
+      // "Choice already locked" means the server already holds my pick (an
+      // earlier send landed) — the held retry has done its job; stop quietly.
+      if (pendingPick && /already locked/i.test(message.error)) stopPendingPick();
+      else notify(message.error);
+    }
   };
   socket.onclose = () => setTimeout(() => { if (new URLSearchParams(location.search).get("room")?.toUpperCase() === code) connect(code); }, 900);
 }
 function send(type, payload = {}) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, ...payload }));
+}
+// A pick counts only when the room state shows it. The click handler locks the
+// UI optimistically, but send() is fire-and-forget: one lost frame or one
+// rejected message used to eat the pick while the player sat "locked"
+// (witnessed live: room ZFLMC round 1, 2026-11-28 — UI locked, no answer
+// recorded server-side, round ended by timeout). Hold the pick and re-send it
+// until the state reflects it, the round moves on, or the retry budget ends.
+let pendingPick = null;
+function stopPendingPick() {
+  if (pendingPick) clearInterval(pendingPick.timer);
+  pendingPick = null;
+}
+function submitPick(state, me, choiceIndex) {
+  send("SUBMIT_CHOICE", { choiceIndex });
+  stopPendingPick();
+  const pick = { key: `${state.code}:${state.roundIndex}`, playerId: me.playerId, choiceIndex, attempts: 0, timer: null };
+  pick.timer = setInterval(() => {
+    const current = roomState;
+    const reflected = current && Object.prototype.hasOwnProperty.call(current.answers, pick.playerId);
+    if (!current || current.phase !== "choosing" || `${current.code}:${current.roundIndex}` !== pick.key || reflected || pick.attempts >= 20) {
+      if (pendingPick === pick) stopPendingPick();
+      return;
+    }
+    pick.attempts += 1;
+    send("SUBMIT_CHOICE", { choiceIndex: pick.choiceIndex });
+  }, 700);
+  pendingPick = pick;
 }
 function renderRoom(code, me) {
   clearInterval(timerHandle); timerHandle = null;
@@ -293,7 +333,7 @@ function renderChoosing(state, me) {
   gameFrame(`<div class="timer-row"><span class="meta">Round ${state.roundIndex + 1} of ${state.rounds}</span><span id="timer" class="timer">15s</span></div>${progress(state)}<div class="time-track"><div id="timeFill" style="width:100%"></div></div>${modeCard(state)}<h1 class="prompt">${escapeHtml(state.prompt.text)}</h1><div class="choices">${state.prompt.choices.map((choice, index) => { const part = choiceParts(choice); return `<button class="choice" data-choice="${index}" ${selected ? "disabled" : ""}><span class="choice-icon">${escapeHtml(part.icon)}</span><span>${escapeHtml(part.label)}</span><span class="choice-check" aria-hidden="true">${state.answers[me.playerId] === index ? "✓" : ""}</span></button>`; }).join("")}</div><p class="lock-message" id="lock" role="status">${selected ? "✓ Choice locked. Waiting for everybody else." : "One pick. Keep it to yourself."}</p><p class="meta center" id="lockCount">${lockedCount(state)}</p>`, "LIVE MULTIPLAYER");
   document.querySelectorAll(".choice").forEach((button) => button.addEventListener("click", () => {
     if (selected) return;
-    sound.play("tap"); document.querySelectorAll(".choice").forEach((item) => { item.disabled = true; }); button.classList.add("selected"); button.querySelector(".choice-check").textContent = "✓"; document.querySelector("#lock").textContent = "✓ Choice locked. Waiting for everybody else."; send("SUBMIT_CHOICE", { choiceIndex: Number(button.dataset.choice) });
+    sound.play("tap"); document.querySelectorAll(".choice").forEach((item) => { item.disabled = true; }); button.classList.add("selected"); button.querySelector(".choice-check").textContent = "✓"; document.querySelector("#lock").textContent = "✓ Choice locked. Waiting for everybody else."; submitPick(state, me, Number(button.dataset.choice));
   }));
   updateTimer(state.deadline); timerHandle = setInterval(() => updateTimer(state.deadline), 150);
 }
