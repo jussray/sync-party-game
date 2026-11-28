@@ -90,6 +90,27 @@ const MODE_KEYS = {
 let lastSignature = null;
 let lastRevealLine = null;
 
+// Mode + round tracking. The reveal bubble carries no meta-row — app.js
+// renders the mode label only in the choosing/locked bubbles, and shell()
+// wipes those before the reveal renders — and the reveal eyebrow is
+// rewritten by the prediction-lens layer (chat-v1.js decorateHome) before
+// this injector's observer callback runs. So the round number and mode are
+// remembered from the choosing/locked renders of the same round, which this
+// injector always observes first on a connected client. A client that lands
+// directly on a reveal (mid-round reconnect) has nothing remembered and
+// falls back to the mode-less behavior.
+const roundModes = new Map();
+let currentRound = "";
+
+function noteRound(meta) {
+  const round = meta.match(/round\s+(\d+)/i)?.[1] || "";
+  if (round) currentRound = round;
+  const modeLabel = meta.split("·").pop()?.trim() || "";
+  const modeKey = MODE_KEYS[modeLabel] || null;
+  if (round && modeKey) roundModes.set(round, modeKey);
+  return modeKey;
+}
+
 function pickLine(key, seedText) {
   const bank = HOST_LINES[key];
   if (!bank?.length) return null;
@@ -177,23 +198,27 @@ function detectAndSpeak() {
   const rows = [...thread.querySelectorAll(".result-row")];
   if (rows.length) {
     const bubble = rows[0].closest(".bubble");
-    const roundText = bubble?.querySelector(".eyebrow")?.textContent || "";
-    const roundNumber = roundText.match(/round\s+(\d+)/i)?.[1] || "";
+    // Round + mode come from the choosing/locked renders of this round (see
+    // noteRound): the reveal bubble itself has no meta-row, and its eyebrow
+    // no longer reads "Reveal · round N" by the time this runs.
+    const roundNumber = currentRound;
     const signature = `reveal|${roundNumber}`;
     if (signature !== lastSignature) {
       lastSignature = signature;
       const sync = Number(thread.querySelector(".sync-score")?.textContent?.match(/\d+/)?.[0] || 0);
-      const meta = bubble?.querySelector(".meta-row span")?.textContent?.trim() || "";
-      const modeLabel = meta.split("·").pop()?.trim() || "";
-      const revealMode = MODE_KEYS[modeLabel] || null;
+      const revealMode = roundModes.get(roundNumber) || null;
       const counts = rows.map((row) => Number(row.querySelector("strong")?.textContent?.split("/")[0]) || 0);
+      // app.js renders a row for every choice, including unpicked ones, so
+      // group logic runs on positive counts only (mirrors src/game.js,
+      // where reverse pays the smallest ANSWERED group).
+      const positiveCounts = counts.filter((count) => count > 0);
       const topCount = Math.max(...counts);
-      const lowCount = Math.min(...counts);
+      const lowCount = positiveCounts.length ? Math.min(...positiveCounts) : 0;
       let key = null;
-      if (revealMode === "odd" && counts.includes(1)) {
+      if (revealMode === "odd" && positiveCounts.includes(1)) {
         // Odd One Out pays the lone pick — celebrate the zag, not the pile.
         key = "reveal-odd-lone";
-      } else if (revealMode === "reverse" && lowCount < topCount) {
+      } else if (revealMode === "reverse" && positiveCounts.length > 1 && lowCount < topCount) {
         // Reverse pays the smallest group — celebrate the tiny crew.
         key = "reveal-reverse-tiny";
       } else if (sync >= 80 && revealMode !== "odd" && revealMode !== "reverse") {
@@ -221,8 +246,7 @@ function detectAndSpeak() {
   if (choices) {
     const bubble = choices.closest(".bubble");
     const meta = bubble?.querySelector(".meta-row span")?.textContent?.trim() || "";
-    const modeLabel = meta.split("·").pop()?.trim() || "";
-    const modeKey = MODE_KEYS[modeLabel] || "classic";
+    const modeKey = noteRound(meta) || "classic";
     const signature = `choosing|${meta}`;
     if (signature !== lastSignature) {
       lastSignature = signature;
@@ -236,6 +260,7 @@ function detectAndSpeak() {
   if (prompt && /LOCKED/i.test(prompt.textContent || "")) {
     const bubble = prompt.closest(".bubble");
     const meta = bubble?.querySelector(".meta-row span")?.textContent?.trim() || "";
+    noteRound(meta);
     const signature = `locked|${meta}`;
     if (signature !== lastSignature) {
       lastSignature = signature;
