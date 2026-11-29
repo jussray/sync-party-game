@@ -51,11 +51,16 @@ test("LOCK beat, private answers on the wire, identical fingerprints and receipt
   await expectSameAuthority(host, guest);
   await host.locator("#startBtn").click();
 
+  const observedModes = [];
   for (let round = 0; round < 5; round += 1) {
     for (const page of [host, guest]) {
       await expect(page.getByText(`Round ${round + 1} of 5`)).toBeVisible();
-      await expect(page.locator(".mode-label")).toHaveText(MODES[round]);
     }
+    const mode = (await host.locator(".mode-label").textContent()).trim();
+    expect(MODES).toContain(mode);
+    expect(observedModes).not.toContain(mode);
+    observedModes.push(mode);
+    await expect(guest.locator(".mode-label")).toHaveText(mode);
     const guestChoice = round === 0 || round === 4 ? 0 : 1;
     await host.locator(".choice").nth(0).click();
     await expect(guest.locator("#lockCount")).toHaveText("1/2 locked in");
@@ -74,11 +79,12 @@ test("LOCK beat, private answers on the wire, identical fingerprints and receipt
     await expect(guest.locator(".sync-readout strong")).toHaveText(expected);
     expect(await guest.locator(".answer-result").allTextContents()).toEqual(await host.locator(".answer-result").allTextContents());
     await expectSameAuthority(host, guest);
-    if (round === 4) await guest.screenshot({ path: testInfo.outputPath("perfect-sync-phone.png"), fullPage: true });
+    if (round === 4) await guest.screenshot({ path: testInfo.outputPath("final-round-phone.png"), fullPage: true });
     await host.locator("#nextBtn").click();
   }
 
-  // classic 100, twin 50, odd 50, reverse 50, perfect 100 -> 70
+  expect([...observedModes].sort()).toEqual([...MODES].sort());
+  // Two unanimous rounds and three split rounds -> 70%, independent of mode order.
   await expect(host.locator(".final-sync strong")).toHaveText("70%");
   await expect(guest.locator(".final-sync strong")).toHaveText("70%");
   await expectSameAuthority(host, guest);
