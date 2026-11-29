@@ -103,8 +103,15 @@ async function game(round) {
   const late = await post(`/api/rooms/${code}/join`, { name: "Late" });
   check(late.status === 409, "late join during active game rejected");
 
+  const expectedModes = ["classic", "twin", "odd", "reverse", "perfect"];
+  const seenModes = new Set();
   for (let r = 0; r < 5; r += 1) {
     await Promise.all(clients.filter((c) => c.ws).map((client) => client.until((state) => state.phase === "choosing" && state.roundIndex === r)));
+    const dealtMode = clients[0].state.mode.id;
+    const dealtPrompt = clients[0].state.prompt.id;
+    check(expectedModes.includes(dealtMode) && !seenModes.has(dealtMode), `r${r}: invalid or repeated mode`);
+    seenModes.add(dealtMode);
+    check(clients.every(c => c.state.mode.id === dealtMode && c.state.prompt.id === dealtPrompt), `r${r}: clients disagree on deal`);
     // one random guest drops and reconnects mid-round (refresh)
     const refresher = clients[1 + Math.floor(rand() * (players - 1))];
     refresher.close();
@@ -140,7 +147,7 @@ async function game(round) {
     const counts = {}; for (const v of Object.values(s.answers)) counts[v] = (counts[v] || 0) + 1;
     const expectedSync = Math.round(Math.max(...Object.values(counts)) / Object.keys(s.answers).length * 100);
     check(s.lastResults.syncPercent === expectedSync, `r${r}: sync ${s.lastResults.syncPercent} != ${expectedSync}`);
-    check(s.mode.id === ["classic", "twin", "odd", "reverse", "perfect"][r], `r${r}: mode order`);
+    check(revealed.every(state => state.mode.id === dealtMode && state.prompt.id === dealtPrompt), `r${r}: deal changed before reveal`);
     await converge(clients, `round ${r} reveal`);
 
     if (r === 2) {
@@ -161,6 +168,7 @@ async function game(round) {
   }
   const final = await Promise.all(clients.map((client) => client.until((state) => state.phase === "results")));
   await converge(clients, "results");
+  check(expectedModes.every(mode => seenModes.has(mode)) && seenModes.size === expectedModes.length, "game must cover every mode exactly once");
   check(final[0].syncHistory.length === 5, `syncHistory length ${final[0].syncHistory.length}`);
 
   const chain = await receipts(code);
