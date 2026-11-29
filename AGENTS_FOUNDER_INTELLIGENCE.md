@@ -39,3 +39,7 @@ Apply this order to nontrivial work:
 ## Relationship boundary
 
 SYNC must remain independently operable. Founder Control Room is the portfolio control plane that may observe SYNC’s bounded truth and surface its proof state. PromptOS/Chief/Council may reason over bounded evidence according to their own authority contracts, but none may silently replace SYNC’s gameplay authority or manufacture runtime truth.
+
+## Existing-task continuity and portable export
+
+For explicit owner requests to add to tasks or update automations, refine the relevant existing scheduled task in place; preserve identity, cadence, enabled state, original purpose and unrelated instructions. Never create, close, pause, delete or replace a task to fit a quota. Report missing scheduler access or a missing suitable task. Export only sanitized applicable workflow instructions into the authorized project's existing carrier, never private prompts, scheduler IDs, personal data or secrets. Use non-sensitive fingerprints and 5W1H receipts; separate actual scheduler readback, repository/CI, and observed runtime evidence. Do not blindly retry uncertain delivery or close issues before verified acceptance. Preserve game/session privacy, multiplayer isolation, repo-native release gates and its independent FCR relay boundary; no live provider or deployment mutation. Instruction export is not runtime adoption or provider activation.
