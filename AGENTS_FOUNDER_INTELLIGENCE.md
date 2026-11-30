@@ -39,3 +39,9 @@ Apply this order to nontrivial work:
 ## Relationship boundary
 
 SYNC must remain independently operable. Founder Control Room is the portfolio control plane that may observe SYNC’s bounded truth and surface its proof state. PromptOS/Chief/Council may reason over bounded evidence according to their own authority contracts, but none may silently replace SYNC’s gameplay authority or manufacture runtime truth.
+
+## Token-efficient execution (v1.2)
+
+Apply the portfolio's [canonical token-efficiency skill](https://github.com/jussray/founder-control-room/blob/main/.agents/skills/control-room-token-efficient-execution/SKILL.md) for nontrivial agent work. Use the current authorized revision; record its identity for consequential work. Optimize accepted outcomes per total token, not answer length. Reuse evidence only within its exact unchanged scope; batch independent reads, choose the smallest adequate model and reasoning effort, use bounded retries, and give the next agent a concise evidence-indexed handoff. Keep required challenge passes, approvals, tests and exact-head verification intact. If the skill cannot be loaded, report the limitation and follow existing local rules rather than guessing or skipping gates. No model setting, spending, data access or execution authority is granted by this reference.
+
+For SYNC, never include private gameplay identifiers in prompts, caches, usage receipts or cross-agent handoffs. Keep gameplay independently operable; use privacy-safe aggregate usage measurements only, and report unavailable telemetry as unknown. No production or gameplay dependency on the portfolio skill is introduced.
