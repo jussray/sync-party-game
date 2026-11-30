@@ -111,7 +111,7 @@ async function game(round) {
     const dealtPrompt = clients[0].state.prompt.id;
     check(expectedModes.includes(dealtMode) && !seenModes.has(dealtMode), `r${r}: invalid or repeated mode`);
     seenModes.add(dealtMode);
-    check(clients.every(c => c.state.mode.id === dealtMode && c.state.prompt.id === dealtPrompt), `r${r}: clients disagree on deal`);
+    check(clients.every(c => c.state.mode.id === dealtMode && c.state.prompt.id === dealtPrompt && !Object.hasOwn(c.state, "deal")), `r${r}: clients disagree on deal or received future rounds`);
     // one random guest drops and reconnects mid-round (refresh)
     const refresher = clients[1 + Math.floor(rand() * (players - 1))];
     refresher.close();
@@ -147,7 +147,7 @@ async function game(round) {
     const counts = {}; for (const v of Object.values(s.answers)) counts[v] = (counts[v] || 0) + 1;
     const expectedSync = Math.round(Math.max(...Object.values(counts)) / Object.keys(s.answers).length * 100);
     check(s.lastResults.syncPercent === expectedSync, `r${r}: sync ${s.lastResults.syncPercent} != ${expectedSync}`);
-    check(revealed.every(state => state.mode.id === dealtMode && state.prompt.id === dealtPrompt), `r${r}: deal changed before reveal`);
+    check(revealed.every(state => state.mode.id === dealtMode && state.prompt.id === dealtPrompt && state.lastResults.mode.id === dealtMode && !Object.hasOwn(state, "deal")), `r${r}: deal changed before reveal or future rounds exposed`);
     await converge(clients, `round ${r} reveal`);
 
     if (r === 2) {
