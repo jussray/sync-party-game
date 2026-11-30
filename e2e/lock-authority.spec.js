@@ -51,11 +51,16 @@ test("LOCK beat, private answers on the wire, identical fingerprints and receipt
   await expectSameAuthority(host, guest);
   await host.locator("#startBtn").click();
 
+  const seenModes = new Set();
   for (let round = 0; round < 5; round += 1) {
-    for (const page of [host, guest]) {
-      await expect(page.getByText(`Round ${round + 1} of 5`)).toBeVisible();
-      await expect(page.locator(".mode-label")).toHaveText(MODES[round]);
-    }
+    await expect(host.getByText(`Round ${round + 1} of 5`)).toBeVisible();
+    await expect(host.locator(".mode-label")).toBeVisible();
+    const mode = (await host.locator(".mode-label").textContent()).trim();
+    expect(MODES).toContain(mode);
+    expect(seenModes.has(mode)).toBe(false);
+    seenModes.add(mode);
+    await expect(guest.getByText(`Round ${round + 1} of 5`)).toBeVisible();
+    await expect(guest.locator(".mode-label")).toHaveText(mode);
     const guestChoice = round === 0 || round === 4 ? 0 : 1;
     await host.locator(".choice").nth(0).click();
     await expect(guest.locator("#lockCount")).toHaveText("1/2 locked in");
@@ -74,11 +79,12 @@ test("LOCK beat, private answers on the wire, identical fingerprints and receipt
     await expect(guest.locator(".sync-readout strong")).toHaveText(expected);
     expect(await guest.locator(".answer-result").allTextContents()).toEqual(await host.locator(".answer-result").allTextContents());
     await expectSameAuthority(host, guest);
-    if (round === 4) await guest.screenshot({ path: testInfo.outputPath("perfect-sync-phone.png"), fullPage: true });
+    if (mode === "Perfect Sync") await guest.screenshot({ path: testInfo.outputPath("perfect-sync-phone.png"), fullPage: true });
     await host.locator("#nextBtn").click();
   }
 
-  // classic 100, twin 50, odd 50, reverse 50, perfect 100 -> 70
+  expect([...seenModes].sort()).toEqual([...MODES].sort());
+  // Round scores are 100, 50, 50, 50, 100 regardless of shuffled mode -> 70
   await expect(host.locator(".final-sync strong")).toHaveText("70%");
   await expect(guest.locator(".final-sync strong")).toHaveText("70%");
   await expectSameAuthority(host, guest);

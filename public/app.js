@@ -102,7 +102,67 @@ function identity(code) {
   try { return JSON.parse(localStorage.getItem(`sync.room.${code}`)); } catch { return null; }
 }
 function saveIdentity(code, value) { localStorage.setItem(`sync.room.${code}`, JSON.stringify(value)); }
+// Cross-session player memory: who you are (name + face) and your personal record.
+// Presentation-layer only — never sent to the room or used by gameplay.
+const PROFILE_KEY = "sync.profile";
+function profile() {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY)); } catch { return null; }
+}
+function saveProfile(name, fallbackFaceIndex) {
+  const current = profile() || {};
+  const faceIndex = Number.isInteger(current.faceIndex) ? current.faceIndex : fallbackFaceIndex;
+  localStorage.setItem(PROFILE_KEY, JSON.stringify({ name, faceIndex }));
+}
+const RECORD_KEY = "sync.record";
+function record() {
+  try { return JSON.parse(localStorage.getItem(RECORD_KEY)) || {}; } catch { return {}; }
+}
+function recordCardHtml() {
+  const r = record();
+  if (!r.games) return "";
+  return `<div class="record-card"><span class="record-title">YOUR RECORD</span><span>Games <b>${r.games}</b></span><span>Wins <b>${r.wins || 0}</b></span><span>Best room sync <b>${r.bestSync || 0}%</b></span></div>`;
+}
+function noteGameResult(state, me, roomSync) {
+  // Count each finished game exactly once. The guard value must stay stable for
+  // the whole results phase: keying it by state.stateHash re-arms on EVERY
+  // commit during results (a player leaving or rejoining mints a new hash), so
+  // one finished game could be counted again and again. The finished game's own
+  // signature — room, per-round sync history, final scores — cannot change once
+  // the game is over. localStorage (not sessionStorage) so the guard also holds
+  // across tabs and reloads of the results screen.
+  const signature = [state.code, (state.syncHistory || []).join("."), state.players.map((player) => `${player.id}:${state.scores[player.id] || 0}`).join(",")].join("|");
+  const key = `sync.record.counted.${state.code}`;
+  try {
+    if (localStorage.getItem(key) === signature) return;
+    localStorage.setItem(key, signature);
+  } catch { return; }
+  const r = record();
+  const high = Math.max(...state.players.map((player) => state.scores[player.id] || 0));
+  const mine = state.scores[me.playerId] || 0;
+  const topScorers = state.players.filter((player) => (state.scores[player.id] || 0) === high).length;
+  localStorage.setItem(RECORD_KEY, JSON.stringify({
+    games: (r.games || 0) + 1,
+    wins: (r.wins || 0) + (mine === high && high > 0 && topScorers === 1 ? 1 : 0),
+    bestSync: Math.max(r.bestSync || 0, roomSync)
+  }));
+}
+async function copyResultText(value) {
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(value); return; } catch { /* fall through to DOM copy */ }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Copy is unavailable in this browser.");
+}
 function closeSocket() {
+  stopPendingPick();
   if (socket) { socket.onclose = null; socket.close(); socket = null; }
   clearInterval(timerHandle);
   timerHandle = null;
@@ -116,7 +176,16 @@ function choiceParts(choice) {
 function avatar(index, extra = "") {
   return `<span class="face face-${index % 4} ${extra}" aria-hidden="true"></span>`;
 }
+// Each new screen starts at the top, instantly. The founder home is tall, and with
+// html { scroll-behavior: smooth } a leftover scroll offset kept the game screen moving.
+let lastViewKey = null;
+function snapToTop(key) {
+  if (key === lastViewKey) return;
+  lastViewKey = key;
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+}
 function gameFrame(body, label = "LIVE MULTIPLAYER") {
+  snapToTop(`game:${label}:${roomState?.phase || ""}:${roomState?.roundIndex ?? ""}`);
   app.innerHTML = `<section class="game-wrap"><div class="game-top"><span>✦ ${label}</span><button class="text-btn" id="exitGame" type="button">← HOME</button></div><div class="game-card" id="gameCard">${body}</div></section>`;
   document.querySelector("#exitGame")?.addEventListener("click", () => {
     closeSocket();
@@ -125,14 +194,26 @@ function gameFrame(body, label = "LIVE MULTIPLAYER") {
   });
 }
 function home() {
+  snapToTop("home");
   closeSocket(); roomState = null; sound.stopEffects(); sound.setPhase("home"); audioRoomKey = null; audioPhaseKey = null;
-  app.innerHTML = `<section class="party-home"><div class="party-art" aria-hidden="true"></div><div class="hero-content"><p class="eyebrow">THE WHOLE GROUP. ONE WAVELENGTH.</p><div class="game-logo" aria-label="SYNC">SYNC<span>✦</span></div><h1>THINK ALIKE.<br class="mobile-break"> BEAT THE CLOCK.</h1><p class="hero-description">Everybody picks in private.<br>Reveal together. Find out who's in sync.</p><div class="hero-actions"><button id="create" class="btn btn-primary" type="button">♟ &nbsp; CREATE A GAME <span>→</span></button><button id="join" class="btn btn-secondary" type="button">JOIN A GAME <span>→</span></button></div><p class="preview-note">Real-time multiplayer · No account · No install</p><div class="hero-badges"><span>2–8 players</span><span>15-second picks</span><span>5 rounds</span></div></div></section><section class="quick-how" aria-label="How to play"><div><span class="step-icon purple">👥</span><p><b>JOIN</b><small>Get your people in.</small></p></div><div><span class="step-icon pink">☝️</span><p><b>PICK</b><small>Trust your gut.</small></p></div><div><span class="step-icon orange">🔒</span><p><b>REVEAL</b><small>All at once.</small></p></div><div><span class="step-icon blue">✦</span><p><b>SYNC</b><small>Score. Run it back.</small></p></div></section><section class="modes-section"><div class="section-heading"><h2>Same friends. Different twists.</h2><span>A NEW MODE EVERY ROUND</span></div><div class="mode-tiles"><div class="mode-tile mode-0"><span aria-hidden="true">👥</span><h3>Classic Sync</h3><p>Match the room majority.</p></div><div class="mode-tile mode-1"><span aria-hidden="true">💗</span><h3>Twin</h3><p>Find exactly one matching mind.</p></div><div class="mode-tile mode-2"><span aria-hidden="true">👽</span><h3>Odd One Out</h3><p>Be the only one to choose it.</p></div><div class="mode-tile mode-3"><span aria-hidden="true">⇄</span><h3>Reverse</h3><p>Smallest non-zero group wins.</p></div><div class="mode-tile mode-4"><span aria-hidden="true">∞</span><h3>Perfect Sync</h3><p>Everybody must match.</p></div></div></section>`;
+  const savedProfile = profile();
+  app.innerHTML = `<section class="party-home founder-home"><div class="fl-hero"><div class="fl-title"><div class="game-logo" role="img" aria-label="Live Site SYNC: can you read the room before time runs out?">SYNC</div><div class="fl-people-strip" aria-hidden="true"></div><h1 class="fl-visually-hidden">Live Site SYNC. Can you read the room before time runs out?</h1><p class="fl-lede">A live pressure party game where hidden picks, changing rules, and synchronized reveals decide the winner.</p>${savedProfile?.name ? `<p class="profile-greeting">Welcome back, <b>${escapeHtml(savedProfile.name)}</b> — the room missed you.</p>` : ""}<div class="hero-actions fl-actions"><button id="create" class="btn btn-primary" type="button">Create a game <span aria-hidden="true">→</span></button><button id="join" class="btn btn-secondary" type="button">Join a game <span aria-hidden="true">→</span></button></div><p class="fl-sub"><span>No account · No install</span><span>👥 It's better together</span></p>${recordCardHtml()}</div></div><section class="fl-features" id="features" aria-label="Features"><div><span aria-hidden="true">👥</span><p><b>2 – 8 players</b><small>Friends. Anywhere.</small></p></div><div><span aria-hidden="true">⤨</span><p><b>Changing modes</b><small>A new twist every round</small></p></div><div><span aria-hidden="true">⚡</span><p><b>Pressure rounds</b><small>Fast. Fun. Unpredictable.</small></p></div><div><span aria-hidden="true">🏆</span><p><b>Big reveal</b><small>Same minds. Big moments.</small></p></div></section><section class="fl-board" id="how" aria-label="How a round looks (demo)"><div class="fl-board-top"><div class="fl-round"><span>Round 3 / 5</span><b class="fl-mode-pill">ODD ONE OUT</b><small>Be the only one to pick it.<br>One player picked differently.</small></div><div class="fl-clock" aria-label="Timer demo, 7 seconds"><strong>07</strong><small>PICK NOW</small></div><ol class="fl-steps" aria-label="Pick, lock, reveal"><li>Pick</li><li>Lock</li><li class="on">Reveal</li></ol></div><div class="fl-players" aria-hidden="true"><div class="fl-player"><b>Alex</b><span class="fl-face" style="background-image:url(/founder/live-face-0.webp)"></span><span class="fl-pick">🍕</span></div><div class="fl-player"><b>Mina</b><span class="fl-face" style="background-image:url(/founder/live-face-1.webp)"></span><span class="fl-pick">🍕</span></div><div class="fl-player"><b>Jace</b><span class="fl-face" style="background-image:url(/founder/live-face-2.webp)"></span><span class="fl-pick">🍕</span></div><div class="fl-player"><b>Riley</b><span class="fl-face" style="background-image:url(/founder/live-face-3.webp)"></span><span class="fl-pick">🍕</span></div><div class="fl-player"><b>Taylor</b><span class="fl-face" style="background-image:url(/founder/live-face-4.webp)"></span><span class="fl-pick">🍕</span></div><div class="fl-player fl-player--odd"><b>Noah</b><span class="fl-face" style="background-image:url(/founder/live-face-5.webp)"></span><span class="fl-pick">🍔</span></div><div class="fl-player"><b>Casey</b><span class="fl-face" style="background-image:url(/founder/live-face-6.webp)"></span><span class="fl-pick">🍕</span></div><div class="fl-player"><b>Jamie</b><span class="fl-face" style="background-image:url(/founder/live-face-7.webp)"></span><span class="fl-pick">🍕</span></div></div><div class="fl-reveal" aria-hidden="true"><b class="fl-reveal-word">Reveal!</b><div class="fl-reveal-row"><span class="">🍕</span><span class="">🍕</span><span class="">🍕</span><span class="">🍕</span><span class="odd">🍔</span><span class="">🍕</span><span class="">🍕</span></div><div class="fl-roomsync"><span>ROOM SYNC</span><strong>87%</strong><i><em style="width:87%"></em></i></div></div><p class="fl-demo-tag">Demo round · names are examples</p></section><section class="fl-modes" id="modes" aria-label="Game modes"><div class="fl-mode fl-mode--classic"><span class="fl-mode-icon" aria-hidden="true">👑</span><h3>Classic Sync</h3><p>Pick the same as the room.<br><span>Simple. Timeless. Always fun.</span></p></div><div class="fl-mode fl-mode--twin"><span class="fl-mode-icon" aria-hidden="true">∞</span><h3>Twin</h3><p>Match exactly one other player.<br><span>You're on the same wavelength?</span></p></div><div class="fl-mode fl-mode--odd"><span class="fl-mode-icon" aria-hidden="true">👥</span><h3>Odd One Out</h3><p>Be the only one to pick it.<br><span>Blend in or stand out?</span></p></div><div class="fl-mode fl-mode--reverse"><span class="fl-mode-icon" aria-hidden="true">⇄</span><h3>Reverse</h3><p>The smallest group wins.<br><span>Trust nothing.</span></p></div><div class="fl-mode fl-mode--perfect"><span class="fl-mode-icon" aria-hidden="true">◎</span><h3>Perfect Sync</h3><p>Everyone must match.<br><span>No mistakes. Legendary.</span></p></div></section><div class="fl-crowd" aria-hidden="true"><p>Different people<br>different minds<br><span>same thrill</span></p></div></section>`;
   document.querySelector("#create").addEventListener("click", () => setup(false));
   document.querySelector("#join").addEventListener("click", () => setup(true));
 }
 function setup(joining) {
+  snapToTop(joining ? "join" : "create");
   closeSocket(); roomState = null; sound.stopEffects(); sound.setPhase("home"); audioRoomKey = null; audioPhaseKey = null;
   gameFrame(`<div class="center"><div class="setup-icon">${joining ? "🎮" : "✦"}</div><h1 class="screen-title">${joining ? "Join the party." : "Start something fun."}</h1><p class="little">${joining ? "Drop the room code your friend sent you." : "Create the room, send the code, then read the room."}</p></div>${joining ? `<form id="joinForm" class="setup-form"><div class="field"><label for="joinCode">ROOM CODE</label><input class="input code-input" id="joinCode" placeholder="ABCDE" maxlength="5" autocomplete="off" required /></div><div class="field"><label for="joinName">NICKNAME</label><div class="name-input">${avatar(1)}<input class="input" id="joinName" placeholder="Your friends know you as…" maxlength="18" autocomplete="nickname" required /></div></div><button class="btn btn-primary wide" type="submit">JOIN A GAME →</button><p class="little center">Room codes are five characters.</p></form>` : `<form id="createForm" class="setup-form"><div class="field"><label for="createName">YOUR NICKNAME</label><div class="name-input">${avatar(0)}<input class="input" id="createName" placeholder="Your friends know you as…" maxlength="18" autocomplete="nickname" required /></div></div><button class="btn btn-primary wide" type="submit">CREATE A GAME →</button><p class="little center">You’ll be the host. Share the code after the room opens.</p></form>`}`, joining ? "JOIN SYNC" : "HOST SYNC");
+  const savedProfile = profile();
+  if (savedProfile?.name) {
+    const nameInput = document.querySelector(joining ? "#joinName" : "#createName");
+    if (nameInput) nameInput.value = savedProfile.name;
+  }
+  if (Number.isInteger(savedProfile?.faceIndex)) {
+    const face = document.querySelector(".name-input .face");
+    if (face) face.className = `face face-${savedProfile.faceIndex % 4}`;
+  }
   document.querySelector("#createForm")?.addEventListener("submit", createRoom);
   document.querySelector("#joinForm")?.addEventListener("submit", joinRoom);
 }
@@ -145,6 +226,7 @@ async function createRoom(event) {
   const data = await response.json();
   if (!response.ok) return notify(data.error || "Could not create room");
   saveIdentity(data.code, { playerId: data.playerId, resumeToken: data.resumeToken, name });
+  saveProfile(name, 0);
   history.pushState({}, "", `/?room=${data.code}`);
   connect(data.code);
 }
@@ -158,6 +240,7 @@ async function joinRoom(event) {
   const data = await response.json();
   if (!response.ok) return notify(data.error || "Could not join room");
   saveIdentity(code, { playerId: data.playerId, resumeToken: data.resumeToken, name });
+  saveProfile(name, 1);
   history.pushState({}, "", `/?room=${code}`);
   connect(code);
 }
@@ -171,12 +254,44 @@ function connect(code) {
   socket.onmessage = (event) => {
     const message = JSON.parse(event.data);
     if (message.type === "STATE") { serverOffset = message.serverTime - Date.now(); roomState = message.state; renderRoom(code, me); }
-    if (message.type === "ERROR") notify(message.error);
+    if (message.type === "ERROR") {
+      // "Choice already locked" means the server already holds my pick (an
+      // earlier send landed) — the held retry has done its job; stop quietly.
+      if (pendingPick && /already locked/i.test(message.error)) stopPendingPick();
+      else notify(message.error);
+    }
   };
   socket.onclose = () => setTimeout(() => { if (new URLSearchParams(location.search).get("room")?.toUpperCase() === code) connect(code); }, 900);
 }
 function send(type, payload = {}) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, ...payload }));
+}
+// A pick counts only when the room state shows it. The click handler locks the
+// UI optimistically, but send() is fire-and-forget: one lost frame or one
+// rejected message used to eat the pick while the player sat "locked"
+// (witnessed live: room ZFLMC round 1, 2026-11-28 — UI locked, no answer
+// recorded server-side, round ended by timeout). Hold the pick and re-send it
+// until the state reflects it, the round moves on, or the retry budget ends.
+let pendingPick = null;
+function stopPendingPick() {
+  if (pendingPick) clearInterval(pendingPick.timer);
+  pendingPick = null;
+}
+function submitPick(state, me, choiceIndex) {
+  send("SUBMIT_CHOICE", { choiceIndex });
+  stopPendingPick();
+  const pick = { key: `${state.code}:${state.roundIndex}`, playerId: me.playerId, choiceIndex, attempts: 0, timer: null };
+  pick.timer = setInterval(() => {
+    const current = roomState;
+    const reflected = current && Object.prototype.hasOwnProperty.call(current.answers, pick.playerId);
+    if (!current || current.phase !== "choosing" || `${current.code}:${current.roundIndex}` !== pick.key || reflected || pick.attempts >= 20) {
+      if (pendingPick === pick) stopPendingPick();
+      return;
+    }
+    pick.attempts += 1;
+    send("SUBMIT_CHOICE", { choiceIndex: pick.choiceIndex });
+  }, 700);
+  pendingPick = pick;
 }
 function renderRoom(code, me) {
   clearInterval(timerHandle); timerHandle = null;
@@ -218,7 +333,7 @@ function renderChoosing(state, me) {
   gameFrame(`<div class="timer-row"><span class="meta">Round ${state.roundIndex + 1} of ${state.rounds}</span><span id="timer" class="timer">15s</span></div>${progress(state)}<div class="time-track"><div id="timeFill" style="width:100%"></div></div>${modeCard(state)}<h1 class="prompt">${escapeHtml(state.prompt.text)}</h1><div class="choices">${state.prompt.choices.map((choice, index) => { const part = choiceParts(choice); return `<button class="choice" data-choice="${index}" ${selected ? "disabled" : ""}><span class="choice-icon">${escapeHtml(part.icon)}</span><span>${escapeHtml(part.label)}</span><span class="choice-check" aria-hidden="true">${state.answers[me.playerId] === index ? "✓" : ""}</span></button>`; }).join("")}</div><p class="lock-message" id="lock" role="status">${selected ? "✓ Choice locked. Waiting for everybody else." : "One pick. Keep it to yourself."}</p><p class="meta center" id="lockCount">${lockedCount(state)}</p>`, "LIVE MULTIPLAYER");
   document.querySelectorAll(".choice").forEach((button) => button.addEventListener("click", () => {
     if (selected) return;
-    sound.play("tap"); document.querySelectorAll(".choice").forEach((item) => { item.disabled = true; }); button.classList.add("selected"); button.querySelector(".choice-check").textContent = "✓"; document.querySelector("#lock").textContent = "✓ Choice locked. Waiting for everybody else."; send("SUBMIT_CHOICE", { choiceIndex: Number(button.dataset.choice) });
+    sound.play("tap"); document.querySelectorAll(".choice").forEach((item) => { item.disabled = true; }); button.classList.add("selected"); button.querySelector(".choice-check").textContent = "✓"; document.querySelector("#lock").textContent = "✓ Choice locked. Waiting for everybody else."; submitPick(state, me, Number(button.dataset.choice));
   }));
   updateTimer(state.deadline); timerHandle = setInterval(() => updateTimer(state.deadline), 150);
 }
@@ -261,11 +376,88 @@ function renderResults(state, me) {
   const ranking = [...state.players].sort((a, b) => (state.scores[b.id] || 0) - (state.scores[a.id] || 0));
   const roomSync = state.syncHistory?.length ? Math.round(state.syncHistory.reduce((sum, value) => sum + value, 0) / state.syncHistory.length) : 0;
   const high = Math.max(...ranking.map((player) => state.scores[player.id] || 0));
-  gameFrame(`<div class="celebration" aria-hidden="true">${Array.from({ length: 16 }, (_, index) => `<i style="--x:${index * 6.3}%;--r:${index * 37}deg;--d:${(index % 5) * .13}s;--color:${["#ffcc4d", "#ef3cbe", "#7296ff"][index % 3]}"></i>`).join("")}</div><div class="center"><div class="trophy" aria-hidden="true">🏆</div><p class="meta">GAME OVER · ROOM ${escapeHtml(state.code)}</p><h1 class="screen-title">${escapeHtml(ranking[0]?.name || "Nobody")} wins!</h1><div class="final-sync"><span>FINAL ROOM SYNC</span><strong>${roomSync}%</strong><b>${syncLabel(roomSync)}</b></div></div><div class="scoreboard">${ranking.map((player, index) => `<div class="rank-row ${(state.scores[player.id] || 0) === high ? "leader" : ""}"><span class="rank-number">${index + 1}</span>${avatar(index)}<span class="rank-name">${escapeHtml(player.name)}${player.id === me.playerId ? " <small>(you)</small>" : ""}${(state.scores[player.id] || 0) === high ? " ♛" : ""}</span><strong>${state.scores[player.id] || 0}</strong></div>`).join("")}</div><div class="actions" style="margin-top:22px">${me.playerId === state.hostId ? `<button id="rematchBtn" class="btn btn-primary">PLAY AGAIN ↻</button>` : ""}<button id="homeBtn" class="btn btn-secondary">NEW ROOM</button></div>`, "FINAL SCORES");
+  noteGameResult(state, me, roomSync);
+  const leaders = ranking.filter((player) => (state.scores[player.id] || 0) === high);
+  const headline = leaders.length > 1
+    ? `IT'S A TIE ✦ ${leaders.map((player) => escapeHtml(player.name)).join(" & ")}`
+    : `${escapeHtml(ranking[0]?.name || "Nobody")} wins!`;
+  gameFrame(`<div class="celebration" aria-hidden="true">${Array.from({ length: 16 }, (_, index) => `<i style="--x:${index * 6.3}%;--r:${index * 37}deg;--d:${(index % 5) * .13}s;--color:${["#ffcc4d", "#ef3cbe", "#7296ff"][index % 3]}"></i>`).join("")}</div><div class="center"><div class="trophy" aria-hidden="true">🏆</div><p class="meta">GAME OVER · ROOM ${escapeHtml(state.code)}</p><h1 class="screen-title">${headline}</h1><div class="final-sync"><span>FINAL ROOM SYNC</span><strong>${roomSync}%</strong><b>${syncLabel(roomSync)}</b></div></div><div class="scoreboard">${ranking.map((player, index) => `<div class="rank-row ${(state.scores[player.id] || 0) === high ? "leader" : ""}"><span class="rank-number">${index + 1}</span>${avatar(index)}<span class="rank-name">${escapeHtml(player.name)}${player.id === me.playerId ? " <small>(you)</small>" : ""}${(state.scores[player.id] || 0) === high ? " ♛" : ""}</span><strong>${state.scores[player.id] || 0}</strong></div>`).join("")}</div>${recordCardHtml()}<section id="leaderboard" class="leaderboard" aria-labelledby="leaderboardTitle"><h2 id="leaderboardTitle" class="meta">SYNC LEADERBOARD · TOP ROOMS BY SIZE</h2><p class="little" id="leaderboardStatus" role="status">Loading the board…</p><ol class="leaderboard-list" id="leaderboardList"></ol></section><div class="actions" style="margin-top:22px">${me.playerId === state.hostId ? `<button id="rematchBtn" class="btn btn-primary">PLAY AGAIN ↻</button>` : ""}<button id="shareResultBtn" class="btn btn-secondary">SHARE RESULT</button><button id="homeBtn" class="btn btn-secondary">NEW ROOM</button></div>`, "FINAL SCORES");
+  loadLeaderboard(roomSync, state.players.length);
+  document.querySelector("#shareResultBtn")?.addEventListener("click", async () => {
+    const url = new URL("/", location.origin);
+    url.searchParams.set("room", state.code);
+    const text = `We hit ${roomSync}% SYNC — beat that`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "SYNC Party result", text, url: url.toString() });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await copyResultText(`${text} ${url.toString()}`);
+      notify("Result copied — go share it.");
+    } catch {
+      notify("Sharing is unavailable in this browser.");
+    }
+  });
   document.querySelector("#rematchBtn")?.addEventListener("click", () => send("REMATCH"));
   document.querySelector("#homeBtn").addEventListener("click", () => { closeSocket(); history.pushState({}, "", "/"); home(); });
+}
+// Public board: anonymous rooms only (sync %, players, rounds, day). No names or room codes.
+// Ranked separately by room size (2, 3, 4+), so easy two-player rooms never bury bigger rooms.
+const BOARD_BRACKETS = ["2", "3", "4+"];
+const boardBracket = (players) => players >= 4 ? "4+" : String(players);
+async function loadLeaderboard(roomSync, roomPlayers) {
+  const status = document.querySelector("#leaderboardStatus");
+  const list = document.querySelector("#leaderboardList");
+  if (!status || !list) return;
+  const mine = boardBracket(roomPlayers);
+  try {
+    const response = await fetch("/api/leaderboard", { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error(String(response.status));
+    const board = await response.json();
+    if (!document.body.contains(list)) return;
+    const boards = board.boards && typeof board.boards === "object" ? board.boards : {};
+    list.innerHTML = BOARD_BRACKETS.map((key) => {
+      const rows = (Array.isArray(boards[key]) ? boards[key] : []).slice(0, 3);
+      const body = rows.length
+        ? rows.map((entry) => `<li class="leaderboard-row"><span class="rank-number">${Number(entry.rank)}</span><strong>${Number(entry.sync)}%</strong><span>${Number(entry.players)} players · ${Number(entry.rounds)} rounds</span><small>${escapeHtml(String(entry.day))}</small></li>`).join("")
+        : `<li class="leaderboard-empty">No rooms yet</li>`;
+      return `<li class="leaderboard-board ${key === mine ? "yours" : ""}" data-bracket="${key}"><h3>${key} PLAYERS</h3><ol>${body}</ol></li>`;
+    }).join("");
+    const own = Array.isArray(boards[mine]) ? boards[mine] : [];
+    const cutoff = own.length >= Number(board.size) ? Number(own[own.length - 1].sync) : null;
+    status.textContent = cutoff === null
+      ? `Your room synced ${roomSync}%. The ${mine}-player board isn't full yet. Real players who finish a game land on it.`
+      : `Your room synced ${roomSync}%. The ${mine}-player top ${Number(board.size)} starts at ${cutoff}%.`;
+  } catch {
+    status.textContent = "The leaderboard is unavailable right now. Your game is unaffected.";
+  }
 }
 addEventListener("popstate", route);
 function route() { const code = new URLSearchParams(location.search).get("room")?.toUpperCase(); code ? connect(code) : home(); }
 trackGrowth("landing_view");
 route();
+// Scroll reveal for the long-page sections (modes, how-it-works demo, SYNC worlds).
+// The hidden start state (.reveal-init) is applied here, never by CSS defaults:
+// with no JS, or with reduced motion, every section is simply visible.
+const revealObserver = !matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) { entry.target.classList.add("revealed"); revealObserver.unobserve(entry.target); }
+      }
+    }, { threshold: 0.12 })
+  : null;
+function armReveal() {
+  if (!revealObserver) return;
+  document.querySelectorAll(".fl-modes, .fl-board, .sync-worlds").forEach((node) => {
+    if (node.dataset.revealArmed) return;
+    node.dataset.revealArmed = "1";
+    node.classList.add("reveal-init");
+    revealObserver.observe(node);
+  });
+}
+new MutationObserver(armReveal).observe(document.body, { childList: true, subtree: true });
+armReveal();

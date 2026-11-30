@@ -1,5 +1,15 @@
 import { test, expect } from "@playwright/test";
 
+const MODES = ["Classic Sync", "Twin", "Odd One Out", "Reverse", "Perfect Sync"];
+async function expectSharedMode(host, guest, seenModes) {
+  await expect(host.locator(".mode-label")).toBeVisible();
+  const mode = (await host.locator(".mode-label").textContent()).trim();
+  expect(MODES).toContain(mode);
+  expect(seenModes.has(mode)).toBe(false);
+  seenModes.add(mode);
+  await expect(guest.locator(".mode-label")).toHaveText(mode);
+}
+
 async function expectFitsViewport(page) {
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
   expect(fits).toBe(true);
@@ -8,9 +18,9 @@ async function expectFitsViewport(page) {
 async function expectChatSiteShell(page) {
   await expect(page.locator(".party-home")).toBeVisible();
   await expect(page.locator(".game-logo")).toHaveText(/SYNC/);
-  await expect(page.locator(".party-art")).toBeVisible();
-  const art = await page.locator(".party-art").evaluate((element) => getComputedStyle(element).backgroundImage);
-  expect(art).toContain("party-art.png");
+  await expect(page.locator(".game-logo")).toBeVisible();
+  const art = await page.locator(".game-logo").evaluate((element) => getComputedStyle(element).backgroundImage);
+  expect(art).toMatch(/\/founder\/live-(hero|title)\.webp/);
   await expect(page.getByRole("button", { name: new RegExp("Create a game", "i") })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp("Join a game", "i") })).toBeVisible();
 }
@@ -69,7 +79,8 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
   await expect(host.locator("#audioState")).toHaveText("Sound is on. Adjust your mix below.");
   await host.getByRole("button", { name: /start game/i }).click();
   await expect(guest.getByText(/Round 1 of/)).toBeVisible();
-  await expect(host.getByText(/Classic Sync/)).toBeVisible();
+  const seenModes = new Set();
+  await expectSharedMode(host, guest, seenModes);
   await expectFitsViewport(guest);
 
   await host.locator(".choice").first().click();
@@ -96,19 +107,11 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
   expect(guestIdentityAfterReload).toBe(guestIdentityBeforeReload);
   await expectFitsViewport(guest);
 
-  const remainingModes = [
-    { round: 2, mode: /Twin/ },
-    { round: 3, mode: /Odd One Out/ },
-    { round: 4, mode: /Reverse/ },
-    { round: 5, mode: /Perfect Sync/ }
-  ];
-
-  for (const { round, mode } of remainingModes) {
+  for (let round = 2; round <= 5; round += 1) {
     await host.getByRole("button", { name: /next round/i }).click();
     await expect(host.getByText(new RegExp(`Round ${round} of`))).toBeVisible();
     await expect(guest.getByText(new RegExp(`Round ${round} of`))).toBeVisible();
-    await expect(host.getByText(mode)).toBeVisible();
-    await expect(guest.getByText(mode)).toBeVisible();
+    await expectSharedMode(host, guest, seenModes);
     await expectFitsViewport(guest);
 
     await host.locator(".choice").first().click();
@@ -124,6 +127,7 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
     await expectFitsViewport(guest);
   }
 
+  expect([...seenModes].sort()).toEqual([...MODES].sort());
   await host.getByRole("button", { name: new RegExp("See final scores", "i") }).click();
   await expect(host.getByText(/GAME OVER/)).toBeVisible();
   await expect(host.locator("#lastSound")).toHaveText("Last cue: win");
@@ -135,8 +139,7 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
   await host.getByRole("button", { name: new RegExp("Play again", "i") }).click();
   await expect(host.getByText(/Round 1 of/)).toBeVisible();
   await expect(guest.getByText(/Round 1 of/)).toBeVisible();
-  await expect(host.getByText(/Classic Sync/)).toBeVisible();
-  await expect(guest.getByText(/Classic Sync/)).toBeVisible();
+  await expectSharedMode(host, guest, new Set());
   await expect(host).toHaveURL(new RegExp(`room=${code}`));
   await expect(guest).toHaveURL(new RegExp(`room=${code}`));
   await expectFitsViewport(guest);
