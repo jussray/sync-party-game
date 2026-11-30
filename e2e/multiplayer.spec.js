@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 
 const MODES = ["Classic Sync", "Twin", "Odd One Out", "Reverse", "Perfect Sync"];
-
-async function expectSharedMode(host, guest) {
+async function expectSharedMode(host, guest, seenModes) {
+  await expect(host.locator(".mode-label")).toBeVisible();
   const mode = (await host.locator(".mode-label").textContent()).trim();
   expect(MODES).toContain(mode);
+  expect(seenModes.has(mode)).toBe(false);
+  seenModes.add(mode);
   await expect(guest.locator(".mode-label")).toHaveText(mode);
-  return mode;
 }
 
 async function expectFitsViewport(page) {
@@ -78,7 +79,8 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
   await expect(host.locator("#audioState")).toHaveText("Sound is on. Adjust your mix below.");
   await host.getByRole("button", { name: /start game/i }).click();
   await expect(guest.getByText(/Round 1 of/)).toBeVisible();
-  const observedModes = [await expectSharedMode(host, guest)];
+  const seenModes = new Set();
+  await expectSharedMode(host, guest, seenModes);
   await expectFitsViewport(guest);
 
   await host.locator(".choice").first().click();
@@ -109,9 +111,7 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
     await host.getByRole("button", { name: /next round/i }).click();
     await expect(host.getByText(new RegExp(`Round ${round} of`))).toBeVisible();
     await expect(guest.getByText(new RegExp(`Round ${round} of`))).toBeVisible();
-    const mode = await expectSharedMode(host, guest);
-    expect(observedModes).not.toContain(mode);
-    observedModes.push(mode);
+    await expectSharedMode(host, guest, seenModes);
     await expectFitsViewport(guest);
 
     await host.locator(".choice").first().click();
@@ -127,7 +127,7 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
     await expectFitsViewport(guest);
   }
 
-  expect([...observedModes].sort()).toEqual([...MODES].sort());
+  expect([...seenModes].sort()).toEqual([...MODES].sort());
   await host.getByRole("button", { name: new RegExp("See final scores", "i") }).click();
   await expect(host.getByText(/GAME OVER/)).toBeVisible();
   await expect(host.locator("#lastSound")).toHaveText("Last cue: win");
@@ -139,7 +139,7 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
   await host.getByRole("button", { name: new RegExp("Play again", "i") }).click();
   await expect(host.getByText(/Round 1 of/)).toBeVisible();
   await expect(guest.getByText(/Round 1 of/)).toBeVisible();
-  await expectSharedMode(host, guest);
+  await expectSharedMode(host, guest, new Set());
   await expect(host).toHaveURL(new RegExp(`room=${code}`));
   await expect(guest).toHaveURL(new RegExp(`room=${code}`));
   await expectFitsViewport(guest);

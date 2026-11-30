@@ -18,7 +18,6 @@ const rand = () => { rngState ^= rngState << 13; rngState ^= rngState >>> 17; rn
 const pick = (list) => list[Math.floor(rand() * list.length)];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const failures = [];
-const MODES = ["classic", "twin", "odd", "reverse", "perfect"];
 const check = (ok, message) => { if (!ok) { failures.push(message); console.error(`  ✘ ${message}`); } };
 
 async function post(path, body) {
@@ -104,13 +103,15 @@ async function game(round) {
   const late = await post(`/api/rooms/${code}/join`, { name: "Late" });
   check(late.status === 409, "late join during active game rejected");
 
-  const observedModes = new Set();
+  const expectedModes = ["classic", "twin", "odd", "reverse", "perfect"];
+  const seenModes = new Set();
   for (let r = 0; r < 5; r += 1) {
-    const choosing = await Promise.all(clients.filter((c) => c.ws).map((client) => client.until((state) => state.phase === "choosing" && state.roundIndex === r)));
-    const mode = choosing[0].mode.id;
-    check(MODES.includes(mode) && !observedModes.has(mode), `r${r}: invalid or repeated mode ${mode}`);
-    check(choosing.every((state) => state.mode.id === mode && !Object.hasOwn(state, "deal")), `r${r}: choosing mode divergence or future deal exposure`);
-    observedModes.add(mode);
+    await Promise.all(clients.filter((c) => c.ws).map((client) => client.until((state) => state.phase === "choosing" && state.roundIndex === r)));
+    const dealtMode = clients[0].state.mode.id;
+    const dealtPrompt = clients[0].state.prompt.id;
+    check(expectedModes.includes(dealtMode) && !seenModes.has(dealtMode), `r${r}: invalid or repeated mode`);
+    seenModes.add(dealtMode);
+    check(clients.every(c => c.state.mode.id === dealtMode && c.state.prompt.id === dealtPrompt && !Object.hasOwn(c.state, "deal")), `r${r}: clients disagree on deal or received future rounds`);
     // one random guest drops and reconnects mid-round (refresh)
     const refresher = clients[1 + Math.floor(rand() * (players - 1))];
     refresher.close();
@@ -146,7 +147,7 @@ async function game(round) {
     const counts = {}; for (const v of Object.values(s.answers)) counts[v] = (counts[v] || 0) + 1;
     const expectedSync = Math.round(Math.max(...Object.values(counts)) / Object.keys(s.answers).length * 100);
     check(s.lastResults.syncPercent === expectedSync, `r${r}: sync ${s.lastResults.syncPercent} != ${expectedSync}`);
-    check(revealed.every((state) => state.mode.id === mode && state.lastResults.mode.id === mode && !Object.hasOwn(state, "deal")), `r${r}: mode changed or future deal exposed during reveal`);
+    check(revealed.every(state => state.mode.id === dealtMode && state.prompt.id === dealtPrompt && state.lastResults.mode.id === dealtMode && !Object.hasOwn(state, "deal")), `r${r}: deal changed before reveal or future rounds exposed`);
     await converge(clients, `round ${r} reveal`);
 
     if (r === 2) {
@@ -165,9 +166,9 @@ async function game(round) {
       hostClient.send({ type: "NEXT_ROUND" });
     }
   }
-  check(MODES.every((mode) => observedModes.has(mode)), "all five modes appeared once");
   const final = await Promise.all(clients.map((client) => client.until((state) => state.phase === "results")));
   await converge(clients, "results");
+  check(expectedModes.every(mode => seenModes.has(mode)) && seenModes.size === expectedModes.length, "game must cover every mode exactly once");
   check(final[0].syncHistory.length === 5, `syncHistory length ${final[0].syncHistory.length}`);
 
   const chain = await receipts(code);
