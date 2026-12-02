@@ -15,11 +15,11 @@ async function chatWitness(page) {
   }));
 }
 
-test("ChatGPT SYNC home matches the founder-approved composition", async ({ page }) => {
+test("Chat SYNC home matches the founder-approved composition", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/chat/");
   await expect(page.locator('.chat-frame[data-surface="chat"]')).toBeVisible();
-  await expect(page.getByRole("heading", { name: /chatgpt sync/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^chat sync$/i })).toBeVisible();
   await expect(page.getByRole("heading", { name: /predict the prompt/i })).toBeVisible();
   await expect(page.getByRole("img", { name: /ai host robot above four friends/i })).toBeVisible();
   await expect(page.getByRole("heading", { name: /your prediction/i })).toBeVisible();
@@ -30,7 +30,7 @@ test("ChatGPT SYNC home matches the founder-approved composition", async ({ page
   await page.screenshot({ path: "test-results/visual-chatgpt-sync-home.png", fullPage: true });
 });
 
-test("founder ChatGPT SYNC composition survives mobile reduced motion", async ({ browser }) => {
+test("founder Chat SYNC composition survives mobile reduced motion", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto("/chat/");
