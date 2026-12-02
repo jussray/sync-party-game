@@ -294,11 +294,27 @@ function decorateReveal() {
   const grid = bubble.querySelector(".result-grid");
   const room = grid?.dataset.roomCode;
   const round = Number(grid?.dataset.roundNumber);
-  const key = visualState.currentRoundKey;
-  // A prior room or rematch must never substitute its prediction for this reveal.
-  if (!room || room !== visualState.currentRoom || round !== visualState.currentRound ||
-      !key || !visualState.matchKeys.has(key)) return;
-  const prediction = readPredictions()[key];
+  if (!room || !Number.isInteger(round)) return;
+  // Derive this round's prediction from the session-scoped store, not the
+  // in-memory matchKeys set: a reload after the prediction tap but before
+  // this reveal first renders wipes visualState, so the live-tap gate would
+  // lose the round — its panel never renders and its lifetime count is never
+  // recorded. Same derive-from-store direction as decorateResults. The game
+  // marker (written at round 1) scopes the lookup to this game, so a rematch
+  // never resurfaces the previous game's prediction for the same round; the
+  // latest deadline wins, so a stale marker (joined mid-game) still picks
+  // this game's entry. Without a marker (joined mid-game) every entry for
+  // this room + round belongs to this game.
+  const store = readPredictions();
+  const marker = readGameMarker();
+  const candidates = Object.keys(store)
+    .map((candidate) => ({ key: candidate, identity: /^room:([A-Z0-9]{4,8}):round:(\d+):deadline:(\d+)$/.exec(candidate) }))
+    .filter(({ identity }) => identity && identity[1] === room && Number(identity[2]) === round)
+    .filter(({ identity }) => !marker || marker.room !== room || Number(identity[3]) >= marker.deadline)
+    .sort((a, b) => Number(b.identity[3]) - Number(a.identity[3]));
+  const key = candidates[0]?.key;
+  if (!key) return;
+  const prediction = store[key];
   if (!prediction || !Number.isInteger(prediction.predictionIndex)) return;
 
   const counts = rows.map((row) => {
@@ -318,7 +334,6 @@ function decorateReveal() {
     : `<strong>Prediction missed, room surprised you.</strong><span>You predicted ${escapeLocal(prediction.label)}. The room leaned ${escapeLocal(winningLabel)}.</span>`;
   rows[0].parentElement?.before(panel);
 
-  const store = readPredictions();
   if (store[key] && !store[key].resolved) {
     store[key].resolved = true;
     store[key].accurate = accurate;
