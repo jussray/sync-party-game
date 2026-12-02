@@ -3,6 +3,11 @@ import { predictionHit } from "./prediction-round.mjs";
 // Surface-only prediction lens. Never mutates shared SYNC gameplay authority.
 
 const STORAGE_KEY = "sync.chat.prediction.v2";
+// Lifetime prediction read lives in localStorage so it survives sessions.
+// The per-round store above stays session-scoped by design (PR #18): its
+// keys are unique per room + round + deadline, and the isolation proofs pin
+// that scope. Only the aggregate below crosses sessions — never a selection.
+const LIFETIME_KEY = "sync.chat.prediction.lifetime.v1";
 const visualState = {
   currentRoundKey: null,
   stage: "prediction",
@@ -20,6 +25,37 @@ function readPredictions() {
 
 function writePredictions(value) {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+}
+
+function readLifetime() {
+  try {
+    const value = JSON.parse(localStorage.getItem(LIFETIME_KEY));
+    if (!value || !Number.isInteger(value.resolved)) return { resolved: 0, hits: 0, streak: 0, bestStreak: 0 };
+    return {
+      resolved: value.resolved || 0,
+      hits: value.hits || 0,
+      streak: value.streak || 0,
+      bestStreak: value.bestStreak || 0
+    };
+  } catch { return { resolved: 0, hits: 0, streak: 0, bestStreak: 0 }; }
+}
+
+// Called exactly once per resolved prediction: decorateReveal only invokes
+// this on the stored entry's unresolved -> resolved transition, so re-renders
+// and reloads can never double-count a round.
+function recordLifetime(accurate) {
+  try {
+    const lifetime = readLifetime();
+    lifetime.resolved += 1;
+    if (accurate) {
+      lifetime.hits += 1;
+      lifetime.streak += 1;
+      lifetime.bestStreak = Math.max(lifetime.bestStreak, lifetime.streak);
+    } else {
+      lifetime.streak = 0;
+    }
+    localStorage.setItem(LIFETIME_KEY, JSON.stringify(lifetime));
+  } catch { /* localStorage unavailable: lifetime is a bonus, never a blocker */ }
 }
 
 function activeRoundKey() {
@@ -44,7 +80,7 @@ function decorateHome() {
     heading.dataset.chatVisual = "1";
   }
   if (copy && copy.dataset.chatVisual !== "1") {
-    copy.textContent = "ChatGPT SYNC adds a local prediction lens before your real SYNC answer: guess what the room will choose, then make your own pick. Shared room authority stays unchanged.";
+    copy.textContent = "Chat SYNC adds a local prediction lens before your real SYNC answer: guess what the room will choose, then make your own pick. Shared room authority stays unchanged.";
     copy.dataset.chatVisual = "1";
   }
   if (eyebrow && eyebrow.dataset.chatVisual !== "1") {
@@ -59,7 +95,7 @@ function decorateHome() {
   }
   const local = action.querySelector(".local-only");
   if (local && local.dataset.chatVisual !== "1") {
-    local.textContent = "Prediction is private to this Chat Edition surface. The shared Durable Object still owns room state, timing, answers and scoring.";
+    local.textContent = "Prediction is private to this Chat SYNC surface. The shared Durable Object still owns room state, timing, answers and scoring.";
     local.dataset.chatVisual = "1";
   }
 
@@ -127,6 +163,47 @@ function decorateChoosing() {
     const next = `<strong>Prediction locked:</strong> ${escapeLocal(label)}. Now make your own real SYNC pick.`;
     if (intro.innerHTML !== next) intro.innerHTML = next;
     choices.dataset.predictionStage = "answer";
+  }
+
+  // Two-tap stage indicator: step 1 is the private prediction, step 2 is the
+  // real pick. Stage comes only from this device's own saved prediction and
+  // this player's own rendered controls (disabled = own pick locked, per the
+  // server's privacy-safe answered flag) — never from anyone else's state.
+  let steps = bubble.querySelector(".prediction-steps");
+  if (!steps) {
+    steps = document.createElement("div");
+    steps.className = "prediction-steps";
+    steps.setAttribute("role", "list");
+    steps.setAttribute("aria-label", "Pick progress");
+    steps.innerHTML = `
+      <span class="p-step" data-step="predict" role="listitem">1 · Predict</span>
+      <span class="p-step-arrow" aria-hidden="true">→</span>
+      <span class="p-step" data-step="pick" role="listitem">2 · Your pick</span>`;
+    choices.before(steps);
+  }
+  const choiceButtons = [...choices.querySelectorAll(".choice")];
+  const pickLocked = visualState.stage === "answer" && choiceButtons.length > 0 && choiceButtons.every((button) => button.disabled);
+  const stageState = visualState.stage === "prediction" ? "predict" : pickLocked ? "locked" : "pick";
+  if (steps.dataset.stageState !== stageState) {
+    steps.dataset.stageState = stageState;
+    const predictStep = steps.querySelector('[data-step="predict"]');
+    const pickStep = steps.querySelector('[data-step="pick"]');
+    const paint = (node, cls, text, current) => {
+      if (node.className !== `p-step ${cls}`) node.className = `p-step ${cls}`;
+      if (node.textContent !== text) node.textContent = text;
+      if (current) node.setAttribute("aria-current", "step");
+      else node.removeAttribute("aria-current");
+    };
+    if (stageState === "predict") {
+      paint(predictStep, "active", "1 · Predict", true);
+      paint(pickStep, "", "2 · Your pick", false);
+    } else if (stageState === "pick") {
+      paint(predictStep, "done", "✓ Predicted", false);
+      paint(pickStep, "active", "2 · Your pick", true);
+    } else {
+      paint(predictStep, "done", "✓ Predicted", false);
+      paint(pickStep, "done", "✓ Pick locked", false);
+    }
   }
 }
 
@@ -223,10 +300,11 @@ function decorateReveal() {
   rows[0].parentElement?.before(panel);
 
   const store = readPredictions();
-  if (store[key]) {
+  if (store[key] && !store[key].resolved) {
     store[key].resolved = true;
     store[key].accurate = accurate;
     writePredictions(store);
+    recordLifetime(accurate);
   }
 }
 
@@ -244,9 +322,13 @@ function decorateResults() {
     .filter((item) => item?.resolved);
   if (!values.length) return;
   const hits = values.filter((item) => item.accurate).length;
+  const lifetime = readLifetime();
+  const lifetimeLine = lifetime.resolved > 0
+    ? `<span style="display:block;margin-top:4px">Lifetime on this device: ${lifetime.hits}/${lifetime.resolved} reads · best streak ${lifetime.bestStreak}</span>`
+    : "";
   const panel = document.createElement("div");
   panel.className = "prediction-result";
-  panel.innerHTML = `<strong>Your prediction read: ${hits}/${values.length}</strong><span>Surface-only prediction history. Shared SYNC scores above remain authoritative.</span>`;
+  panel.innerHTML = `<strong>Your prediction read: ${hits}/${values.length}</strong><span>Surface-only prediction history. Shared SYNC scores above remain authoritative.</span>${lifetimeLine}`;
   rankings.before(panel);
 }
 

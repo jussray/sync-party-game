@@ -24,6 +24,35 @@ function notify(message) {
   setTimeout(() => toast.classList.remove("show"), 1800);
 }
 
+// Same invite behavior as the Party lobby: navigator.share with a clipboard
+// fallback, and a clipboard copy that survives browsers denying the async API.
+async function copyTextToClipboard(value) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      // Fall through to the DOM copy path.
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Copy is unavailable in this browser.");
+}
+
+function roomLink(code) {
+  const url = new URL(CHAT_PATH, location.origin);
+  url.searchParams.set("room", String(code || "").toUpperCase());
+  return url.toString();
+}
+
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>'"]/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
@@ -53,7 +82,7 @@ function shell(body, options = {}) {
   app.innerHTML = `
     <section class="chat-frame" data-surface="chat">
       <header class="chat-topbar">
-        <div class="brand"><span class="brand-mark">✦</span><span>CHATGPT <em>SYNC</em></span></div>
+        <div class="brand"><span class="brand-mark">✦</span><span>CHAT <em>SYNC</em></span></div>
         <span class="surface-pill">same room brain · different vibe</span>
         <span class="fingerprint">surface ${escapeHtml(fingerprint)}</span>
       </header>
@@ -75,7 +104,7 @@ function renderHome() {
     <div class="cf-home">
       <section class="cf-hero">
         <div class="cf-copy">
-          <h1 class="cf-title"><span>ChatGPT</span> <span>SYNC</span></h1>
+          <h1 class="cf-title"><span>Chat</span> <span>SYNC</span></h1>
           <h2 class="cf-tag">Predict the prompt. <em>Read the room.</em></h2>
           <p class="cf-lede">A fast social prediction game where players respond to quirky prompts and guess the room's answer pattern.</p>
           <div class="cf-join">
@@ -83,7 +112,7 @@ function renderHome() {
             <p>Same SYNC rooms as the live site. Your prediction stays on your device.</p>
             <div class="cf-actions"><button id="showCreate" class="btn primary" type="button">Create a room →</button><button id="showJoin" class="btn" type="button">Join with a code</button></div>
             <ul><li>👥 No account</li><li>☆ Private picks</li><li>✦ Shared reveal</li></ul>
-            <p class="cf-fine">Your prediction is private to this Chat Edition. The shared Durable Object still owns room state, timing, answers and scoring.</p>
+            <p class="cf-fine">Your prediction is private to Chat SYNC and stays on your device. The shared Durable Object still owns room state, timing, answers and scoring.</p>
           </div>
         </div>
         <div class="cf-art" role="img" aria-label="A friendly AI host robot above four friends laughing at their phones"></div>
@@ -126,7 +155,7 @@ function renderHome() {
 
 function renderCreate() {
   shell(`
-    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Start a room</h2><p class="copy">You host. Your friends can join from either SYNC surface.</p></article>
+    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Start a room</h2><p class="copy">You host. Your friends join with the room code — here or on the live site.</p></article>
     <article class="bubble you">
       <form id="createForm" class="form-grid">
         <div class="field"><label for="hostName">Nickname</label><input id="hostName" class="input" maxlength="18" autocomplete="nickname" required /></div>
@@ -151,7 +180,7 @@ function renderCreate() {
 
 function renderJoin() {
   shell(`
-    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Join a room</h2><p class="copy">Codes work across Cloudflare Edition and Chat Edition.</p></article>
+    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Join a room</h2><p class="copy">One code joins the same room — here or on the live site.</p></article>
     <article class="bubble you">
       <form id="joinForm" class="form-grid">
         <div class="field"><label for="joinCode">Room code</label><input id="joinCode" class="input" maxlength="5" autocomplete="off" required /></div>
@@ -227,20 +256,60 @@ function renderLobby(code, me) {
   shell(`
     <article class="bubble">
       <p class="eyebrow">Room ready</p>
-      <p class="copy">Send this code to either version of SYNC.</p>
+      <p class="copy">Send this code to your people — anyone with it can join this room.</p>
       <div class="room-code">${escapeHtml(state.code)}</div>
       <div class="player-list">${players}</div>
       <div class="meta-row"><span>${connected.length} connected</span><span>${state.players.length}/8 joined</span></div>
+      <div class="action-grid" style="margin-top:14px">
+        <button id="copyRoomLink" class="btn" type="button">Copy room link</button>
+        <button id="shareRoom" class="btn primary" type="button">Share invite</button>
+      </div>
     </article>
     <article class="bubble you">
       <h2>${me.playerId === state.hostId ? "You’re hosting." : "You’re in."}</h2>
       <p class="copy">${me.playerId === state.hostId ? "Start when at least two people are connected." : "Waiting for the host to start."}</p>
       ${me.playerId === state.hostId ? `<button id="startGame" class="btn primary" type="button" ${connected.length < 2 ? "disabled" : ""}>Start game</button>` : ""}
-      <p class="local-only">Chat Edition shows the room as a thread. The other surface can render the exact same state however it wants.</p>
+      <p class="local-only">Chat SYNC shows this room as a thread — same room, same game, in chat view.</p>
     </article>
   `, {
     after() {
       document.querySelector("#startGame")?.addEventListener("click", () => send("START_GAME"));
+      document.querySelector("#copyRoomLink")?.addEventListener("click", async () => {
+        try {
+          await copyTextToClipboard(roomLink(state.code));
+          notify("Room link copied.");
+        } catch (error) {
+          notify(error instanceof Error ? error.message : "Copy is unavailable in this browser.");
+        }
+      });
+      document.querySelector("#shareRoom")?.addEventListener("click", async () => {
+        const url = roomLink(state.code);
+        const shareText = "Private picks, shared reveal, no pressure.";
+        if (!navigator.share) {
+          try {
+            await copyTextToClipboard(url);
+            notify("Sharing is unavailable here, so the room link was copied instead.");
+          } catch (error) {
+            notify(error instanceof Error ? error.message : "Sharing is unavailable in this browser.");
+          }
+          return;
+        }
+        try {
+          await navigator.share({ title: "Join my Chat SYNC room", text: shareText, url });
+          notify("Invite shared.");
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            notify("Share canceled.");
+            return;
+          }
+          try {
+            await copyTextToClipboard(url);
+            notify("Share did not open, so the room link was copied instead.");
+          } catch {
+            notify("Sharing is unavailable in this browser.");
+          }
+        }
+      });
     }
   });
 }
@@ -341,7 +410,7 @@ function renderResults(code, me) {
         ${me.playerId === state.hostId ? `<button id="rematch" class="btn primary" type="button">Run it back</button>` : ""}
         <button id="newRoom" class="btn" type="button">New room</button>
       </div>
-      <p class="local-only">Chat Edition can add its own surface-only interactions later without changing scoring or room authority.</p>
+      <p class="local-only">Chat SYNC extras live on this surface only. Scoring and room authority stay shared.</p>
     </article>
   `, {
     after() {

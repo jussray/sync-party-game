@@ -128,9 +128,13 @@ function noteGameResult(state, me, roomSync) {
   // commit during results (a player leaving or rejoining mints a new hash), so
   // one finished game could be counted again and again. The finished game's own
   // signature — room, per-round sync history, final scores — cannot change once
-  // the game is over. localStorage (not sessionStorage) so the guard also holds
+  // the game is over. The id:score pairs are sorted before joining: publicState
+  // orders players host-first, so a host transfer during results (the host
+  // leaves, a guest is promoted) would otherwise reorder the signature and
+  // mint a "new" finished game for the players still watching. localStorage
+  // (not sessionStorage) so the guard also holds
   // across tabs and reloads of the results screen.
-  const signature = [state.code, (state.syncHistory || []).join("."), state.players.map((player) => `${player.id}:${state.scores[player.id] || 0}`).join(",")].join("|");
+  const signature = [state.code, (state.syncHistory || []).join("."), state.players.map((player) => `${player.id}:${state.scores[player.id] || 0}`).sort().join(",")].join("|");
   const key = `sync.record.counted.${state.code}`;
   try {
     if (localStorage.getItem(key) === signature) return;
