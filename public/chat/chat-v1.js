@@ -8,6 +8,11 @@ const STORAGE_KEY = "sync.chat.prediction.v2";
 // keys are unique per room + round + deadline, and the isolation proofs pin
 // that scope. Only the aggregate below crosses sessions — never a selection.
 const LIFETIME_KEY = "sync.chat.prediction.lifetime.v1";
+// Marks the game whose round 1 this surface has seen, so a later reload can
+// scope the session prediction store to that game. Store keys are per room +
+// round + deadline (PR #18), so without this a rematch in the same room would
+// resurface the previous game's resolved entries after a reload.
+const GAME_MARKER_KEY = "sync.chat.prediction.game.v1";
 const visualState = {
   currentRoundKey: null,
   stage: "prediction",
@@ -25,6 +30,14 @@ function readPredictions() {
 
 function writePredictions(value) {
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+}
+
+function readGameMarker() {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(GAME_MARKER_KEY));
+    if (!value || typeof value.room !== "string" || !Number.isInteger(value.deadline)) return null;
+    return value;
+  } catch { return null; }
 }
 
 function readLifetime() {
@@ -127,6 +140,12 @@ function decorateChoosing() {
     const round = Number(identity[2]);
     if (visualState.currentRoom !== room || (round === 1 && visualState.currentRound !== 1)) {
       visualState.matchKeys = new Set();
+    }
+    if (round === 1 && visualState.currentRound !== 1) {
+      // First round of a (re)match: remember its deadline. Only round 1 may
+      // move the marker — a reload mid-game must not re-scope it to a later
+      // round, or earlier rounds' predictions would be lost on results.
+      try { sessionStorage.setItem(GAME_MARKER_KEY, JSON.stringify({ room, deadline: Number(identity[3]) })); } catch {}
     }
     visualState.currentRoundKey = key;
     visualState.currentRoom = room;
@@ -314,12 +333,26 @@ function decorateResults() {
   const bubble = rankings.closest(".bubble");
   if (!bubble || bubble.querySelector(".prediction-result")) return;
   const room = rankings.dataset.roomCode;
-  if (!room || visualState.currentRoom !== room) return;
+  if (!room) return;
   const store = readPredictions();
-  const values = [...visualState.matchKeys]
-    .filter((key) => key.startsWith(`room:${room}:`))
-    .map((key) => store[key])
-    .filter((item) => item?.resolved);
+  // After a reload the in-memory visualState is empty: currentRoom is only
+  // set while a choosing screen is live and matchKeys only fills from live
+  // prediction taps, so the panel used to return early here. Derive the
+  // resolved set from the session-scoped prediction store instead; the game
+  // marker (written at round 1) scopes it to this game, so a rematch never
+  // resurfaces the previous game's predictions. Without a marker (joined
+  // mid-game) every resolved entry for this room belongs to this game.
+  const marker = readGameMarker();
+  const values = Object.entries(store)
+    .filter(([key, item]) => {
+      if (!key.startsWith(`room:${room}:`) || !item?.resolved) return false;
+      if (marker?.room === room) {
+        const deadline = Number(key.split(":").at(-1));
+        return Number.isInteger(deadline) && deadline >= marker.deadline;
+      }
+      return true;
+    })
+    .map(([, item]) => item);
   if (!values.length) return;
   const hits = values.filter((item) => item.accurate).length;
   const lifetime = readLifetime();
