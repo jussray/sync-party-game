@@ -58,7 +58,7 @@ function aiOperatorAuthorized(request, env) {
   return (direct || bearer || "") === env.SYNC_AI_OPERATOR_KEY;
 }
 
-export default {
+const surfaceWorker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = request.headers.get("origin");
@@ -118,5 +118,29 @@ export default {
 
     const response = await baseWorker.fetch(request, env, ctx);
     return isApi ? withCors(response, origin) : response;
+  }
+};
+
+// The origin must speak HSTS for itself: the Cloudflare zone security_header
+// setting supplies max-age=0 (HSTS disabled) whenever the origin sends no
+// Strict-Transport-Security, and an origin header takes precedence over the
+// zone value. Static assets carry the same value via public/_headers;
+// test/hsts.test.mjs pins both.
+const HSTS_VALUE = "max-age=2592000";
+
+function withHsts(response) {
+  if (response.status === 101) return response;
+  const headers = new Headers(response.headers);
+  headers.set("strict-transport-security", HSTS_VALUE);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    return withHsts(await surfaceWorker.fetch(request, env, ctx));
   }
 };

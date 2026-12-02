@@ -1,0 +1,8 @@
+# HSTS for Worker-served static assets. The origin must speak HSTS for
+# itself: the Cloudflare zone security_header setting supplies max-age=0
+# (HSTS disabled) whenever the origin sends no Strict-Transport-Security,
+# and an origin header takes precedence over the zone value. Worker-handled
+# paths (/api/*, /sync-client.js) carry the same value from
+# src/multisurface-worker.js; test/hsts.test.mjs pins both.
+/*
+  Strict-Transport-Security: max-age=2592000
