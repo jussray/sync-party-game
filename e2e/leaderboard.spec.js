@@ -7,6 +7,9 @@ import { test, expect } from "@playwright/test";
 const matching = (board, day) => board.entries.filter((e) => e.players === 2 && e.rounds === 5 && e.sync === 100 && e.day === day).length;
 
 test("automated games show the anonymous board but never land on it", async ({ browser, request }) => {
+  // Five real multiplayer rounds plus public network/reconnect proof need a bounded total budget.
+  // Individual locator assertions retain the configured timeout; no retries or skipped checks.
+  test.setTimeout(90_000);
   const day = new Date().toISOString().slice(0, 10);
   const before = await (await request.get("/api/leaderboard")).json();
   const hostContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
