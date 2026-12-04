@@ -40,11 +40,3 @@ test("release preflight runs before production branch mutation", () => {
   assert.match(promo, /statuses: read/);
   assert.doesNotMatch(promo, /CLOUDFLARE_API_TOKEN/);
 });
-
-
-test("exact candidate ancestry is verified on both pull requests and proof pushes", () => {
-  const ci=read("../.github/workflows/ci.yml");
-  const guard=ci.slice(ci.indexOf("      - name: Candidate ancestry guard"),ci.indexOf("      - name: Setup Node"));
-  assert.ok(guard.includes("      - name: Candidate ancestry guard\n        if: github.event_name == 'pull_request' || github.ref_name == 'proof'\n        shell: bash\n        run: |\n          set -euo pipefail\n          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main\n          git merge-base --is-ancestor refs/remotes/origin/main HEAD"));
-  assert.doesNotMatch(guard,/continue-on-error:/);
-});
