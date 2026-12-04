@@ -78,7 +78,11 @@ export const HOST_LINES = {
 
 if (typeof window !== "undefined") window.ChatHostLines = HOST_LINES;
 
-const PREDICTION_STORE_KEY = "sync.chat.prediction.v1";
+// chat-v1.js (PR #18 isolation) writes predictions under v2 — v1 was never
+// written by any shipped build (the pre-#18 writer had no round key to store
+// under), so this layer reads v2 only; there is no live session that could
+// hold v1 data to fall back to.
+const PREDICTION_STORE_KEY = "sync.chat.prediction.v2";
 const MODE_KEYS = {
   "Classic Sync": "classic",
   "Twin": "twin",
@@ -227,8 +231,12 @@ function detectAndSpeak() {
       } else {
         const topIndex = counts.indexOf(topCount);
         const entries = Object.entries(readPredictionStore());
+        // v2 keys are `room:CODE:round:N:deadline:TS` (see prediction-round.mjs).
+        // findLast: a rematch stores a second entry for the same round number
+        // under a new deadline, and the current game's entry is the latest one
+        // — the first match would be the prior game's stale prediction.
         const found = roundNumber
-          ? entries.find(([k]) => k.includes(`Round ${roundNumber} `))
+          ? entries.findLast(([k]) => k.includes(`:round:${roundNumber}:`))
           : entries[entries.length - 1];
         const prediction = found?.[1];
         if (prediction?.predictionIndex !== undefined) {
