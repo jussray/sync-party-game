@@ -137,3 +137,25 @@ body:has(.founder-home) .sync-worlds { margin-top: 28px; }
   .fl-round small { grid-column: 1 / -1; }
   .fl-features b { font-size: 11px; } .fl-features small { font-size: 9px; }
 }
+
+
+/* Game-first view: preserve approved hero, game modes and demo assets.
+   Secondary material is available on demand, never part of an active room. */
+body:has(.founder-home) .fl-nav { display: none; }
+.founder-home .fl-tagline { margin: 0 0 8px; font-size: clamp(1.35rem, 3vw, 2.1rem); line-height: 1.2; color: var(--text); text-align:center; }
+.founder-home .fl-lede { margin: 0 0 18px; color: var(--text); }
+.simple-details { min-width:0; width:100%; border:1px solid var(--line); border-radius:16px; padding:0 16px; margin:18px 0 0; background:var(--panel); color:var(--text); }
+.simple-details > summary { min-height:48px; display:list-item; align-content:center; cursor:pointer; font-weight:800; padding:12px 0; }
+.simple-details > summary:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+.simple-details[open] { padding-bottom:16px; }
+.simple-details > section { margin:16px 0; }
+.simple-steps { color:var(--muted); line-height:1.5; text-align:center; }
+.simple-extras { width:min(calc(100% - 44px),1152px); margin:0 auto 20px; }
+body:has(.game-wrap) #more-sync { display:none; }
+@media(max-width:640px) {
+  .founder-home .game-logo { width:min(100%,360px); margin:0 auto; }
+  .founder-home .fl-people-strip { width:min(100%,360px); margin:0 auto; }
+  .founder-home .fl-actions .btn { min-height:56px; }
+  .simple-details { padding-inline:12px; }
+  .simple-extras { width:calc(100% - 24px); }
+}
