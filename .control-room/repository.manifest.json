@@ -53,6 +53,32 @@
           "marker": "npm run attack:multiplayer"
         }
       ]
+    },
+    {
+      "id": "chatgpt-site-presentation",
+      "description": "Repository-owned presentation boundary for the SYNC ChatGPT Site. Site publication is evidence-only and never substitutes for GameRoom/runtime authority.",
+      "status": "active",
+      "evidencePaths": [
+        "SYNC-SITE.md",
+        ".control-room/agent-contract.v1.json",
+        ".control-room/model-capabilities.v1.json",
+        "test/site-authority-contract.test.mjs"
+      ],
+      "requiredSignals": [
+        "core-proof"
+      ],
+      "usageAssertions": [
+        {
+          "id": "site-origin-stays-unknown-without-readback",
+          "path": "SYNC-SITE.md",
+          "marker": "Site origin: `UNKNOWN`"
+        },
+        {
+          "id": "site-never-fakes-multiplayer",
+          "path": "SYNC-SITE.md",
+          "marker": "The Site must not implement fake multiplayer state"
+        }
+      ]
     }
   ],
   "buildAssist": {
