@@ -50,7 +50,7 @@ function setRuntimeBadge(status) {
     ui.runtimeBadge.classList.add("status-good");
     return;
   }
-  ui.runtimeBadge.textContent = status === "ERROR" ? "RUNTIME ERROR" : "LOCAL / UNVERIFIED";
+  ui.runtimeBadge.textContent = status === "ERROR" ? "RUNTIME UNKNOWN" : "LOCAL / UNVERIFIED";
   ui.runtimeBadge.classList.add(status === "ERROR" ? "status-bad" : "status-warn");
 }
 
@@ -60,13 +60,22 @@ function renderEvents(events = []) {
     return;
   }
 
-  ui.eventFeed.innerHTML = events.slice().reverse().slice(0, 14).map((event) => `
-    <div class="event-row">
-      <div class="event-name">${event.event || "UNKNOWN"}</div>
-      <div class="event-meta">room ${short(event.room_fingerprint, 10)} · ${event.phase || "unknown"} · ${event.connected_players ?? 0} connected</div>
-      <div class="event-time">${fmtTime(event.at)}</div>
-    </div>
-  `).join("");
+  const rows = events.slice().reverse().slice(0, 14).map((event) => {
+    const row = document.createElement("div");
+    row.className = "event-row";
+    for (const [className, value] of [
+      ["event-name", event.event || "UNKNOWN"],
+      ["event-meta", `room ${short(event.room_fingerprint, 10)} · ${event.phase || "unknown"} · ${event.connected_players ?? 0} connected`],
+      ["event-time", fmtTime(event.at)]
+    ]) {
+      const cell = document.createElement("div");
+      cell.className = className;
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  });
+  ui.eventFeed.replaceChildren(...rows);
 }
 
 function render(envelope) {
@@ -76,6 +85,12 @@ function render(envelope) {
   const relay = envelope.relay || {};
   const control = envelope.control || {};
 
+  if (envelope.schema !== "sync-control-room/v1" || envelope.service !== "sync-party-game" ||
+      !["active_rooms","connected_players","rooms_observed","events_recorded"].every(key => Number.isSafeInteger(control[key]) && control[key] >= 0) ||
+      !Array.isArray(control.recent_events) ||
+      (runtime.status === "VERIFIED" && (!/^[0-9a-f]{40}$/i.test(runtime.sha || "") || !runtime.build))) {
+    throw new Error("Invalid or incomplete control snapshot");
+  }
   setRuntimeBadge(runtime.status);
   ui.authorityBranch.textContent = `${authority.source_branch || "main"} → ${authority.production_branch || "production"}`;
   ui.proofGate.textContent = proof.required || "Playwright";
@@ -101,7 +116,22 @@ function render(envelope) {
   ui.updatedAt.textContent = `Refreshed ${fmtTime(envelope.generated_at || Date.now())}`;
 }
 
+function renderUnavailable() {
+  setRuntimeBadge("ERROR");
+  for (const metric of [ui.activeRooms, ui.connectedPlayers, ui.roomsObserved, ui.eventsRecorded]) metric.textContent = "—";
+  ui.runtimeIdentity.textContent = "Snapshot unavailable; runtime identity UNKNOWN";
+  ui.continuityState.textContent = "UNKNOWN";
+  ui.controlFingerprint.textContent = "unknown";
+  ui.continuityCookie.textContent = "unknown";
+  ui.lastSignal.textContent = "UNKNOWN";
+  ui.protectedExport.textContent = "UNKNOWN";
+  ui.protectedExport.style.color = "var(--muted)";
+  ui.eventFeed.textContent = "Control snapshot unavailable. Current signals are unknown.";
+  ui.updatedAt.textContent = "Unavailable · no current readback";
+}
+
 async function refresh() {
+  if (ui.refreshButton.disabled) return;
   ui.refreshButton.disabled = true;
   ui.refreshButton.textContent = "Refreshing…";
   try {
@@ -109,8 +139,7 @@ async function refresh() {
     if (!response.ok) throw new Error(`Control snapshot failed (${response.status})`);
     render(await response.json());
   } catch (error) {
-    setRuntimeBadge("ERROR");
-    ui.runtimeIdentity.textContent = error.message || "Control room unavailable";
+    renderUnavailable();
   } finally {
     ui.refreshButton.disabled = false;
     ui.refreshButton.textContent = "Refresh now";
