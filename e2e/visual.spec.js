@@ -25,7 +25,7 @@ test("live landing matches the founder-approved Live Site SYNC composition", asy
   await page.goto("/");
   await expect(page.locator(".party-home.founder-home")).toBeVisible();
   await expect(page.getByRole("img", { name: /live site sync/i })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /can you read the room/i })).toBeAttached();
+  await expect(page.getByRole("heading", { name: /think alike. beat the clock/i })).toBeAttached();
   await expect(page.getByRole("button", { name: /create a game/i })).toBeVisible();
   await expect(page.getByRole("button", { name: /join a game/i })).toBeVisible();
   await expect(page.locator(".fl-clock")).toContainText("07");
@@ -38,6 +38,9 @@ test("live landing matches the founder-approved Live Site SYNC composition", asy
   expect(witness.heroArt).toContain("/founder/live-hero.webp");
   expect(witness.crowdArt).toContain("/founder/live-crowd.webp");
   await page.screenshot({ path: "test-results/visual-sync-home.png", fullPage: true });
+  await page.locator("#game-details > summary").click();
+  await expect(page.locator(".fl-board")).toBeVisible();
+  await page.screenshot({ path: "test-results/visual-sync-home-expanded.png", fullPage: true });
 });
 
 test("founder Live composition survives mobile and reduced motion", async ({ page }) => {
