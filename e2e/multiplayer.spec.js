@@ -119,13 +119,13 @@ test("laptop host and phone guest complete, reconnect, and rematch an authoritat
 
     await host.locator(".choice").first().click();
     await expect(host.locator("#lastSound")).toHaveText("Last cue: lock");
-    await expect(guest.locator(".choice.selected")).toHaveCount(0);
+  await expect(guest.locator(".choice.selected")).toHaveCount(0);
     await expect(guest.locator(".choice").first()).toBeEnabled();
     await guest.locator(".choice").first().click();
     await expect(host.getByText(/ROOM SYNC/)).toBeVisible();
     await expect(guest.getByText(/ROOM SYNC/)).toBeVisible();
     await expect(host.locator("#lastSound")).toHaveText("Last cue: reveal");
-    await expect(host.getByText("100%", { exact: true })).toBeVisible();
+  await expect(host.getByText("100%", { exact: true })).toBeVisible();
     await expect(guest.getByText("100%", { exact: true })).toBeVisible();
     await expectFitsViewport(guest);
   }

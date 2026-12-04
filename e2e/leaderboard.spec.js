@@ -45,6 +45,7 @@ test("automated games show the anonymous board but never land on it", async ({ b
     const board = page.locator("#leaderboard");
     await expect(board.getByRole("heading", { name: /SYNC LEADERBOARD/ })).toBeVisible();
     await expect(page.locator("#leaderboardStatus")).not.toContainText("Loading");
+    // Three room-size boards, with this 2-player room's board marked as its own.
     await expect(board.locator(".leaderboard-board")).toHaveCount(3);
     await expect(board.locator(".leaderboard-board h3")).toHaveText(["2 PLAYERS", "3 PLAYERS", "4+ PLAYERS"]);
     await expect(board.locator('.leaderboard-board[data-bracket="2"]')).toHaveClass(/yours/);
@@ -60,6 +61,7 @@ test("automated games show the anonymous board but never land on it", async ({ b
   const body = JSON.parse(raw);
   expect(body.version).toBe("sync-leaderboard-v2");
   expect(body.brackets).toEqual(["2", "3", "4+"]);
+  // Not recorded: no new 100% / 2-player / 5-round row for today.
   expect(matching(body, day)).toBeLessThanOrEqual(matching(before, day));
   for (const entry of body.entries) expect(Object.keys(entry).sort()).toEqual(["bracket", "day", "players", "rank", "rounds", "sync"]);
 
