@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "1.0",
+  "projectId": "sync-party-game",
+  "repository": {
+    "provider": "github",
+    "identifier": "jussray/sync-party-game",
+    "defaultBranch": "main"
+  },
+  "verification": {
+    "requiredSignals": [
+      {
+        "id": "core-proof",
+        "name": "core-proof",
+        "required": true
+      },
+      {
+        "id": "multiplayer-attack",
+        "name": "multiplayer-attack",
+        "required": true
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "local-control-room",
+      "description": "Repository-owned observational Control Room and multiplayer proof; no gameplay authority or production inference.",
+      "status": "active",
+      "evidencePaths": [
+        ".github/workflows/ci.yml",
+        "src/control-room.js",
+        "public/control-room.js",
+        "docs/CONTROL_ROOM.md",
+        "test/control-room-federation.test.mjs"
+      ],
+      "requiredSignals": [
+        "core-proof",
+        "multiplayer-attack"
+      ],
+      "usageAssertions": [
+        {
+          "id": "source-check-1",
+          "path": ".github/workflows/ci.yml",
+          "marker": "node --check src/control-room.js"
+        },
+        {
+          "id": "source-check-2",
+          "path": ".github/workflows/ci.yml",
+          "marker": "npm run test:e2e"
+        },
+        {
+          "id": "source-check-3",
+          "path": ".github/workflows/ci.yml",
+          "marker": "npm run attack:multiplayer"
+        }
+      ]
+    }
+  ],
+  "buildAssist": {
+    "enabled": false,
+    "riskLevel": "high"
+  },
+  "privacy": {
+    "allowlistedPacketFields": [
+      "projectId",
+      "repository.provider",
+      "repository.identifier",
+      "commitSha",
+      "branch",
+      "manifestHash",
+      "generatedAt",
+      "runner.provider",
+      "runner.runId",
+      "runner.detailsUrl",
+      "checks.id",
+      "checks.name",
+      "checks.required",
+      "checks.status",
+      "checks.detailsUrl",
+      "capabilities.id",
+      "capabilities.claimedStatus",
+      "capabilities.observedStatus",
+      "capabilities.evidencePaths",
+      "capabilities.usageAssertionIds",
+      "capabilities.failedUsageAssertionIds",
+      "capabilities.reason"
+    ],
+    "forbiddenData": [
+      "source code contents",
+      "usage assertion marker text in runner packets",
+      "commit messages",
+      "pull request title or body",
+      "provider sender, user, author, reviewer, or committer identities",
+      "email addresses",
+      "secrets or credentials",
+      "raw logs containing secrets",
+      "customer or user content",
+      "voice transcripts",
+      "private product database rows",
+      "room codes",
+      "player names",
+      "resume or reconnect tokens",
+      "private gameplay answers"
+    ]
+  }
+}
