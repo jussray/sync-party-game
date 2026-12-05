@@ -1,5 +1,6 @@
 export const SURFACE_CONTRACT_VERSION = "sync-surface-v1";
-export const RETIRED_CHAT_SITE_ORIGIN = "https://sync-party.p9s5nbwqyt.chatgpt.site";\nexport const CHAT_SITE_ORIGIN = null;
+export const RETIRED_CHAT_SITE_ORIGIN = "https://sync-party.p9s5nbwqyt.chatgpt.site";
+export const CHAT_SITE_ORIGIN = null;
 
 const SHARED_GAME = Object.freeze({
   authority: "cloudflare-durable-object",
@@ -35,7 +36,9 @@ const PROFILES = Object.freeze({
       id: "chat-party",
       mutable: true,
       entrypoint: "/chat/index.html",
-      mirror_target: CHAT_SITE_ORIGIN,\n      mirror_status: "retired",\n      historical_mirror_target: RETIRED_CHAT_SITE_ORIGIN
+      mirror_target: CHAT_SITE_ORIGIN,
+      mirror_status: "retired",
+      historical_mirror_target: RETIRED_CHAT_SITE_ORIGIN
     }),
     shared_game: SHARED_GAME,
     surface_capabilities: Object.freeze([
