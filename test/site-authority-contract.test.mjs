@@ -7,6 +7,14 @@ const manifest = JSON.parse(read('.control-room/repository.manifest.json'));
 const agent = JSON.parse(read('.control-room/agent-contract.v1.json'));
 const models = JSON.parse(read('.control-room/model-capabilities.v1.json'));
 const site = read('SYNC-SITE.md');
+test('control-room peer routing includes non-authorizing Sol continuity', () => {
+  assert.match(site, /jussray\/founder-control-room/);
+  assert.match(site, /jussray\/chief-ai-machine/);
+  assert.match(site, /jussray\/solcontinuity/);
+  assert.match(site, /jussray\/promptos/);
+  assert.match(site, /SolContinuity preserves continuity and evidence lineage only/);
+});
+
 
 test('ChatGPT Site presentation remains evidence-only and non-authorizing', () => {
   assert.match(site, /Site origin: `UNKNOWN`/);
