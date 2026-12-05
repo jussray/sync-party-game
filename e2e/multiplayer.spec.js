@@ -43,6 +43,9 @@ async function createTwoPlayerRoom(host, guest, hostName = "Ray", guestName = "N
 }
 
 test("laptop host and phone guest complete, reconnect, and rematch an authoritative game", async ({ browser }) => {
+  // Five real multiplayer rounds plus public network/reconnect proof need a bounded total budget.
+  // Individual locator assertions retain the configured timeout; no retries or skipped checks.
+  test.setTimeout(90_000);
   const hostContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
   const host = await hostContext.newPage();
