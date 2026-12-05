@@ -17,11 +17,16 @@ test('ChatGPT Site presentation remains evidence-only and non-authorizing', () =
   for (const value of Object.values(models.authority)) assert.equal(value, false);
 });
 
-test('repository Control Room exposes the Site boundary under core-proof only', () => {
+test('repository Control Room requires both core and Site-authority proof for the Site boundary', () => {
+  const signalIds = new Set(manifest.verification.requiredSignals.map((signal) => signal.id));
+  assert.ok(signalIds.has('core-proof'));
+  assert.ok(signalIds.has('site-authority'));
+
   const capability = manifest.capabilities.find((entry) => entry.id === 'chatgpt-site-presentation');
   assert.ok(capability, 'missing chatgpt-site-presentation capability');
   assert.equal(capability.status, 'active');
-  assert.deepEqual(capability.requiredSignals, ['core-proof']);
+  assert.deepEqual(capability.requiredSignals, ['core-proof', 'site-authority']);
   assert.ok(capability.evidencePaths.includes('SYNC-SITE.md'));
   assert.ok(capability.evidencePaths.includes('test/site-authority-contract.test.mjs'));
+  assert.match(read('.github/workflows/sync-site-authority.yml'), /name: Exact-head Site authority contract/);
 });
