@@ -17,6 +17,11 @@
         "id": "multiplayer-attack",
         "name": "multiplayer-attack",
         "required": true
+      },
+      {
+        "id": "site-authority",
+        "name": "Exact-head Site authority contract",
+        "required": true
       }
     ]
   },
@@ -59,13 +64,15 @@
       "description": "Repository-owned presentation boundary for the SYNC ChatGPT Site. Site publication is evidence-only and never substitutes for GameRoom/runtime authority.",
       "status": "active",
       "evidencePaths": [
+        ".github/workflows/sync-site-authority.yml",
         "SYNC-SITE.md",
         ".control-room/agent-contract.v1.json",
         ".control-room/model-capabilities.v1.json",
         "test/site-authority-contract.test.mjs"
       ],
       "requiredSignals": [
-        "core-proof"
+        "core-proof",
+        "site-authority"
       ],
       "usageAssertions": [
         {
@@ -77,6 +84,11 @@
           "id": "site-never-fakes-multiplayer",
           "path": "SYNC-SITE.md",
           "marker": "The Site must not implement fake multiplayer state"
+        },
+        {
+          "id": "site-authority-workflow-binds-exact-head",
+          "path": ".github/workflows/sync-site-authority.yml",
+          "marker": "name: Exact-head Site authority contract"
         }
       ]
     }
