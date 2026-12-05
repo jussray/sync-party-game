@@ -11,9 +11,13 @@ test('repo-local Control Room preserves identity and least authority',()=>{
 });
 test('federation signals resolve to real required jobs and source markers',()=>{
  const ids=new Set();
+ const signalWorkflowPaths=[
+  '.github/workflows/ci.yml',
+  '.github/workflows/sync-site-authority.yml',
+ ];
  for(const s of manifest.verification.requiredSignals){
   assert.equal(s.required,true); assert.ok(!ids.has(s.id)); ids.add(s.id);
-  assert.ok([".github/workflows/ci.yml"].some(p=>read(p).split('\n').includes('  '+s.name+':')));
+  assert.ok(signalWorkflowPaths.some(p=>read(p).split('\n').includes('  '+s.name+':')), `missing required job: ${s.name}`);
  }
  for(const c of manifest.capabilities){
   for(const p of c.evidencePaths) assert.ok(statSync(new URL('../'+p,import.meta.url)).isFile());
