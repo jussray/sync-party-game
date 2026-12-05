@@ -85,6 +85,15 @@ Do not reuse a retired or historical `*.chatgpt.site` hostname as though it were
 
 Each edition keeps its own visual fingerprint and mechanic. Shared standards do not authorize cross-edition state ownership.
 
+## Control-room peer routing
+
+- Authority/evidence host: `jussray/founder-control-room`
+- Bounded reasoning/decision host: `jussray/chief-ai-machine`
+- Continuity/evidence-lineage peer: `jussray/solcontinuity`
+- Behavior/workflow routing host: `jussray/promptos`
+
+SolContinuity preserves continuity and evidence lineage only. It does not create gameplay, merge, deploy, publish, provider-mutation, or release authority.
+
 ## Trust boundary
 
 Never expose or publish secrets, tokens, deployment credentials, private environment variables, administrative controls, or private user data.
