@@ -1,0 +1,71 @@
+name: SYNC Site authority proof
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-site-authority-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Exact-head Site authority contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - name: Confirm exact head
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify SYNC Site authority contract
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const path = 'SYNC-SITE.md';
+          if (!fs.existsSync(path)) {
+            throw new Error('SYNC-SITE.md is required');
+          }
+
+          const text = fs.readFileSync(path, 'utf8');
+          const required = [
+            'SYNC',
+            'Think alike. Beat the clock.',
+            'jussray/sync-party-game',
+            'jussray/Loveable-Sync',
+            'jussray/Chat-Sync',
+            'jussray/sync-playtest',
+            'VERIFIED',
+            'INFERRED',
+            'UNKNOWN',
+            'BLOCKED',
+          ];
+
+          for (const token of required) {
+            if (!text.includes(token)) {
+              throw new Error(`Missing Site authority token: ${token}`);
+            }
+          }
+
+          if (!/UNKNOWN[^\n]*(Site|origin)|Site[^\n]*UNKNOWN/i.test(text)) {
+            throw new Error('Unverified Site publication/origin must remain UNKNOWN');
+          }
+
+          console.log('SYNC Site authority contract verified for exact head', process.env.EXPECTED_HEAD_SHA);
+          NODE
