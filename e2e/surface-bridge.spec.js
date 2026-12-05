@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 
-const CHAT_ORIGIN = "https://sync-party.p9s5nbwqyt.chatgpt.site";
+const RETIRED_CHAT_ORIGIN = "https://sync-party.p9s5nbwqyt.chatgpt.site";
 
 test("Cloudflare and chat clients expose one shared game authority", async ({ request }) => {
   const cloudflareResponse = await request.get("/api/surfaces/cloudflare");
-  const chatResponse = await request.get("/api/surfaces/chat", { headers: { origin: CHAT_ORIGIN } });
+  const chatResponse = await request.get("/api/surfaces/chat", { headers: { origin: RETIRED_CHAT_ORIGIN } });
   expect(cloudflareResponse.ok()).toBeTruthy();
   expect(chatResponse.ok()).toBeTruthy();
   expect(chatResponse.headers()["access-control-allow-origin"]).toBe(CHAT_ORIGIN);
@@ -17,9 +17,9 @@ test("Cloudflare and chat clients expose one shared game authority", async ({ re
   expect(chat.shared_game.same_room_cross_surface).toBe(true);
 });
 
-test("chat-site origin can create and join the same authoritative room", async ({ request }) => {
+test("same-origin chat client can create and join the authoritative room", async ({ request }) => {
   const create = await request.post("/api/rooms/create", {
-    headers: { origin: CHAT_ORIGIN, "content-type": "application/json", "x-sync-surface": "chat" },
+    headers: { "content-type": "application/json", "x-sync-surface": "chat" },
     data: { name: "ChatHost", surface: "chat" }
   });
   expect(create.ok()).toBeTruthy();
@@ -27,7 +27,7 @@ test("chat-site origin can create and join the same authoritative room", async (
   const room = await create.json();
 
   const join = await request.post(`/api/rooms/${room.code}/join`, {
-    headers: { origin: CHAT_ORIGIN, "content-type": "application/json", "x-sync-surface": "chat" },
+    headers: { "content-type": "application/json", "x-sync-surface": "chat" },
     data: { name: "ChatGuest", surface: "chat" }
   });
   expect(join.ok()).toBeTruthy();
