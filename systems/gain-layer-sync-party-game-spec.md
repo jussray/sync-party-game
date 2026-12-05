@@ -23,5 +23,5 @@ Sync games posts show PEOPLE actually playing — where no real photo of people 
 
 ## Current state (honest)
 
-- **B3-04 is build-blocked**: the Chat-Sync live URL (https://sync-party.p9s5nbwqyt.chatgpt.site) returns 404 on every path — the deployment is gone, and nothing may be built from a dead surface. This spec records the mechanic the item must carry **when it rebuilds** after the surface is redeployed; it does not claim the item exists.
+- **B3-04 historical mirror is retired**: `https://sync-party.p9s5nbwqyt.chatgpt.site` returns 404 and must not be used as a CTA or live-runtime claim. The current Chat Edition door is `https://sync.jussco.company/chat/`. A fresh content capture/reel still requires its own production proof before publication.
 - **B3-05 is built**: a verified DRAFT reel sits in the @jussnco posting queue (built 2026-11-25 from the live site's own VIBE CHECK showcase round), awaiting the founder's per-item verdict. Its current caption predates the Gain Layer, so the SEND mechanic above is **not** retroactively claimed for it — the mechanic gets applied on the item's next cut, and any changed caption returns for a fresh verdict under the Founder Content System.

@@ -10,7 +10,7 @@ Spec of record under the Attention Remix System v1.0 (see systems/attention-remi
 - Hook line: "How well do you actually know your own group chat?"
 - Body: PEOPLE actually playing (Sync games rule — illustration in the game's own style, never presented as a photograph): a real round of Chat-Sync played on screen, the sync/miss moments are the entertainment.
 - Comment prompt (content-of-reply): "What's the question your group chat would fail instantly?" — specific, answerable, no bait.
-- CTA link: https://sync-party.p9s5nbwqyt.chatgpt.site
+- CTA link: https://sync.jussco.company/chat/
 
 ## Build rules for every item
 - 1080×1920 master, 35–55s, VO in the locked voice (never named to Ray), loudness ≈ −14 LUFS, music bed low under VO.
