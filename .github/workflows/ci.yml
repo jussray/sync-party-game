@@ -74,6 +74,8 @@ jobs:
           python -m py_compile scripts/bugfinder.py scripts/secret_scan.py scripts/continuity_model_guard.py scripts/deploy_candidate_guard.py
       - name: Secret scan
         run: python scripts/secret_scan.py
+      - name: Verify historical workflow attempt observation contract
+        run: node --test scripts/observe-workflow-attempts.node-test.mjs
       - name: Pure game tests
         run: node --test test/*.test.mjs
       - name: Analytics Truth attack
