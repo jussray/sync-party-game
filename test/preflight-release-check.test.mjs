@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -54,4 +54,13 @@ test("CLI fails closed when its path contains URL-significant characters",()=>{
   const r=spawnSync(process.execPath,[copy],{env:{PATH:process.env.PATH},encoding:"utf8"});
   assert.equal(r.status,1);
   assert.match(r.stderr,/PRODUCTION PREFLIGHT BLOCKED/);
+});
+test("PR history observation never publishes a skipped job on release pushes",()=>{
+  const core=readFileSync(new URL("../.github/workflows/ci.yml",import.meta.url),"utf8");
+  const history=readFileSync(new URL("../.github/workflows/ci-history-observation.yml",import.meta.url),"utf8");
+  assert.doesNotMatch(core,/^  history-observation:/m);
+  const triggers=history.match(/^on:\n([\s\S]*?)(?=^\S)/m)?.[1]?.trimEnd();
+  assert.equal(triggers,"  pull_request:\n    branches: [main]\n    types: [opened, synchronize, reopened]");
+  assert.match(history,/^    name: Historical workflow job observation$/m);
+  assert.match(history,/^    if: github\.event\.pull_request\.head\.repo\.full_name == github\.repository$/m);
 });
