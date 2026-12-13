@@ -59,3 +59,12 @@ test('valid multibyte JSON split across chunks is decoded correctly', async () =
   const result = await invokeProvider({ OPENAI_API_KEY: 'fake' }, {provider: 'openai', prompt: 'test'}, async () => new Response(body));
   assert.equal(result.text, 'café 🎮');
 });
+
+test('oversized declared response cancels the unread body', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({ cancel() { cancelled = true; } });
+  const response = new Response(body, { headers: { 'content-length': '65537' } });
+  await assert.rejects(() => invokeProvider({ OPENAI_API_KEY: 'fake' },
+    { provider: 'openai', prompt: 'test' }, async () => response), /response too large/);
+  assert.equal(cancelled, true);
+});
