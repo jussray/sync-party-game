@@ -1,3 +1,4 @@
+import { makePredictionKey } from "./prediction-round.mjs";
 const PROD_API = "https://sync-party-game.mcgill-raylene.workers.dev";
 const mirrored = location.hostname.endsWith(".chatgpt.site");
 const apiBase = mirrored ? PROD_API : location.origin;
@@ -21,6 +22,35 @@ function notify(message) {
   toast.textContent = message;
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 1800);
+}
+
+// Same invite behavior as the Party lobby: navigator.share with a clipboard
+// fallback, and a clipboard copy that survives browsers denying the async API.
+async function copyTextToClipboard(value) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      // Fall through to the DOM copy path.
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.append(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Copy is unavailable in this browser.");
+}
+
+function roomLink(code) {
+  const url = new URL(CHAT_PATH, location.origin);
+  url.searchParams.set("room", String(code || "").toUpperCase());
+  return url.toString();
 }
 
 function escapeHtml(value) {
@@ -52,7 +82,7 @@ function shell(body, options = {}) {
   app.innerHTML = `
     <section class="chat-frame" data-surface="chat">
       <header class="chat-topbar">
-        <div class="brand"><span class="brand-mark">✦</span><span>SYNC // CHAT EDITION</span></div>
+        <div class="brand"><span class="brand-mark">✦</span><span>CHAT <em>SYNC</em></span></div>
         <span class="surface-pill">same room brain · different vibe</span>
         <span class="fingerprint">surface ${escapeHtml(fingerprint)}</span>
       </header>
@@ -69,31 +99,63 @@ function shell(body, options = {}) {
 function renderHome() {
   stopConnection();
   state = null;
+  // CHATGPT_SYNC_VISUAL_V1 founder-approved composition (visual/source/chatgpt-sync-approved.png).
   shell(`
-    <article class="bubble">
-      <p class="eyebrow">Chat surface · independent presentation</p>
-      <h1>Same game.<br>Different mood.</h1>
-      <p class="copy">Create or join the exact same SYNC rooms as the Cloudflare edition. This surface can change its look, copy and surface-only features without changing game authority.</p>
-    </article>
-    <article class="bubble you">
-      <h2>What are we doing?</h2>
-      <div class="action-grid">
-        <button id="showCreate" class="btn primary" type="button">Create a room ✦</button>
-        <button id="showJoin" class="btn" type="button">Join with a code</button>
-      </div>
-      <p class="local-only">This conversation layout is Chat Edition only. Scores, rounds and room state still come from the shared Durable Object.</p>
-    </article>
+    <div class="cf-home">
+      <section class="cf-hero">
+        <div class="cf-copy">
+          <h1 class="cf-title"><span>Chat</span> <span>SYNC</span></h1>
+          <h2 class="cf-tag">Predict the prompt. <em>Read the room.</em></h2>
+          <p class="cf-lede">A fast social prediction game where players respond to quirky prompts and guess the room's answer pattern.</p>
+          <div class="cf-join">
+            <h3>Play now</h3>
+            <p>Same SYNC rooms as the live site. Your prediction stays on your device.</p>
+            <div class="cf-actions"><button id="showCreate" class="btn primary" type="button">Create a room →</button><button id="showJoin" class="btn" type="button">Join with a code</button></div>
+            <ul><li>👥 No account</li><li>☆ Private picks</li><li>✦ Shared reveal</li></ul>
+            <p class="cf-fine">Your prediction is private to Chat SYNC and stays on your device. The shared Durable Object still owns room state, timing, answers and scoring.</p>
+          </div>
+        </div>
+        <div class="cf-art" role="img" aria-label="A friendly AI host robot above four friends laughing at their phones"></div>
+      </section>
+      <section class="cf-features" aria-label="Features">
+        <div><span aria-hidden="true">👥</span><p><b>2–8 players</b><small>Friends, family, any room</small></p></div>
+        <div><span aria-hidden="true">🔒</span><p><b>Private picks</b><small>Keep your answer secret</small></p></div>
+        <div><span aria-hidden="true">🧠</span><p><b>Prompt prediction</b><small>Guess what the room chooses</small></p></div>
+        <div><span aria-hidden="true">⚡</span><p><b>Instant reveal</b><small>See the group's answer pattern</small></p></div>
+      </section>
+      <section class="cf-board-wrap" aria-label="How a round looks (demo)">
+        <span class="cf-note cf-note--left" aria-hidden="true"></span><span class="cf-note cf-note--right" aria-hidden="true"></span>
+        <div class="cf-board">
+          <div class="cf-board-top"><span>Round 3 / 5</span><div class="cf-phase"><small>Answer phase</small><i><em></em></i></div><b>18s</b></div>
+          <p class="cf-prompt"><span aria-hidden="true">💬</span>What's the weirdest thing someone would keep in their fridge?</p>
+          <div class="cf-board-body">
+            <div><ul class="cf-answers"><li class="cf-answer"><span>Hot sauce collection</span><b aria-hidden="true">🌶️</b></li><li class="cf-answer"><span>A single sock</span><b aria-hidden="true">🧦</b></li><li class="cf-answer picked"><span>A house plant</span><b aria-hidden="true">🪴</b></li><li class="cf-answer"><span>Leftover cake (always)</span><b aria-hidden="true">🍰</b></li><li class="cf-answer"><span>Nothing. That's normal.</span><b aria-hidden="true">❓</b></li></ul><ul class="cf-people" aria-hidden="true"><li class="cf-person you"><span class="cf-face" style="background-image:url(/chat/founder-face-0.webp)"></span><b>You</b><em>Picked</em></li><li class="cf-person"><span class="cf-face" style="background-image:url(/chat/founder-face-1.webp)"></span><b>Alex</b></li><li class="cf-person"><span class="cf-face" style="background-image:url(/chat/founder-face-2.webp)"></span><b>Maya</b></li><li class="cf-person"><span class="cf-face" style="background-image:url(/chat/founder-face-3.webp)"></span><b>Noah</b></li><li class="cf-person"><span class="cf-face" style="background-image:url(/chat/founder-face-4.webp)"></span><b>Priya</b></li><li class="cf-person"><span class="cf-face" style="background-image:url(/chat/founder-face-5.webp)"></span><b>Sam</b></li></ul></div>
+            <aside class="cf-prediction"><h3>Your prediction</h3><p>What do you think most people will choose?</p><ul><li><span aria-hidden="true">🪴</span><i><em style="width:42%"></em></i><b>42%</b></li><li><span aria-hidden="true">🌶️</span><i><em style="width:24%"></em></i><b>24%</b></li><li><span aria-hidden="true">🍰</span><i><em style="width:18%"></em></i><b>18%</b></li><li><span aria-hidden="true">🧦</span><i><em style="width:12%"></em></i><b>12%</b></li><li><span aria-hidden="true">❓</span><i><em style="width:4%"></em></i><b>4%</b></li></ul></aside>
+          </div>
+        </div>
+        <p class="cf-demo-tag">Demo round · names are examples</p>
+      </section>
+      <section class="cf-bottom">
+        <div class="cf-bottom-tag" role="img" aria-label="Same people. Different minds. That's the game."></div>
+        <div><span aria-hidden="true">💬</span><b>Quirky prompts</b><small>Funny, surprising, thought-provoking</small></div>
+        <div><span aria-hidden="true">👥</span><b>Read the room</b><small>It's a game of people, not just answers</small></div>
+        <div><span aria-hidden="true">📊</span><b>Find the consensus</b><small>Can you see what others will pick?</small></div>
+        <div><span aria-hidden="true">☆</span><b>Endless variety</b><small>New prompts, new conversations</small></div>
+      </section>
+      <div class="cf-cta"><button id="ctaCreate" class="btn primary" type="button">Start playing →</button><p>Fun prompts. Real people. Unpredictable results.</p></div>
+    </div>
   `, {
     after() {
       document.querySelector("#showCreate").addEventListener("click", renderCreate);
       document.querySelector("#showJoin").addEventListener("click", renderJoin);
+      document.querySelector("#ctaCreate").addEventListener("click", renderCreate);
     }
   });
 }
 
 function renderCreate() {
   shell(`
-    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Start a room</h2><p class="copy">You host. Your friends can join from either SYNC surface.</p></article>
+    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Start a room</h2><p class="copy">You host. Your friends join with the room code — here or on the live site.</p></article>
     <article class="bubble you">
       <form id="createForm" class="form-grid">
         <div class="field"><label for="hostName">Nickname</label><input id="hostName" class="input" maxlength="18" autocomplete="nickname" required /></div>
@@ -118,7 +180,7 @@ function renderCreate() {
 
 function renderJoin() {
   shell(`
-    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Join a room</h2><p class="copy">Codes work across Cloudflare Edition and Chat Edition.</p></article>
+    <article class="bubble"><button id="goHome" class="link-btn" type="button">← back</button><h2 style="margin-top:14px">Join a room</h2><p class="copy">One code joins the same room — here or on the live site.</p></article>
     <article class="bubble you">
       <form id="joinForm" class="form-grid">
         <div class="field"><label for="joinCode">Room code</label><input id="joinCode" class="input" maxlength="5" autocomplete="off" required /></div>
@@ -179,6 +241,7 @@ function renderRoom(code, me) {
   if (!state) return;
   if (state.phase === "lobby") return renderLobby(code, me);
   if (state.phase === "choosing") return renderChoosing(code, me);
+  if (state.phase === "locked") return renderLocked();
   if (state.phase === "reveal") return renderReveal(code, me);
   if (state.phase === "results") return renderResults(code, me);
 }
@@ -193,26 +256,68 @@ function renderLobby(code, me) {
   shell(`
     <article class="bubble">
       <p class="eyebrow">Room ready</p>
-      <p class="copy">Send this code to either version of SYNC.</p>
+      <p class="copy">Send this code to your people — anyone with it can join this room.</p>
       <div class="room-code">${escapeHtml(state.code)}</div>
       <div class="player-list">${players}</div>
       <div class="meta-row"><span>${connected.length} connected</span><span>${state.players.length}/8 joined</span></div>
+      <div class="action-grid" style="margin-top:14px">
+        <button id="copyRoomLink" class="btn" type="button">Copy room link</button>
+        <button id="shareRoom" class="btn primary" type="button">Share invite</button>
+      </div>
     </article>
     <article class="bubble you">
       <h2>${me.playerId === state.hostId ? "You’re hosting." : "You’re in."}</h2>
       <p class="copy">${me.playerId === state.hostId ? "Start when at least two people are connected." : "Waiting for the host to start."}</p>
       ${me.playerId === state.hostId ? `<button id="startGame" class="btn primary" type="button" ${connected.length < 2 ? "disabled" : ""}>Start game</button>` : ""}
-      <p class="local-only">Chat Edition shows the room as a thread. The other surface can render the exact same state however it wants.</p>
+      <p class="local-only">Chat SYNC shows this room as a thread — same room, same game, in chat view.</p>
     </article>
   `, {
     after() {
       document.querySelector("#startGame")?.addEventListener("click", () => send("START_GAME"));
+      document.querySelector("#copyRoomLink")?.addEventListener("click", async () => {
+        try {
+          await copyTextToClipboard(roomLink(state.code));
+          notify("Room link copied.");
+        } catch (error) {
+          notify(error instanceof Error ? error.message : "Copy is unavailable in this browser.");
+        }
+      });
+      document.querySelector("#shareRoom")?.addEventListener("click", async () => {
+        const url = roomLink(state.code);
+        const shareText = "Private picks, shared reveal, no pressure.";
+        if (!navigator.share) {
+          try {
+            await copyTextToClipboard(url);
+            notify("Sharing is unavailable here, so the room link was copied instead.");
+          } catch (error) {
+            notify(error instanceof Error ? error.message : "Sharing is unavailable in this browser.");
+          }
+          return;
+        }
+        try {
+          await navigator.share({ title: "Join my Chat SYNC room", text: shareText, url });
+          notify("Invite shared.");
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            notify("Share canceled.");
+            return;
+          }
+          try {
+            await copyTextToClipboard(url);
+            notify("Share did not open, so the room link was copied instead.");
+          } catch {
+            notify("Sharing is unavailable in this browser.");
+          }
+        }
+      });
     }
   });
 }
 
 function renderChoosing(code, me) {
-  const locked = Boolean(state.answers?.[me.playerId]);
+  // During choosing, the server intentionally publishes only an answered flag,
+  // not the private choice index. Never infer a selection from this public state.
+  const locked = state.answers?.[me.playerId] === true;
   const choices = state.prompt.choices.map((choice, index) => `
     <button class="choice ${state.answers?.[me.playerId] === index ? "selected" : ""}" data-choice="${index}" ${locked ? "disabled" : ""}>
       ${escapeHtml(choice)}
@@ -223,7 +328,7 @@ function renderChoosing(code, me) {
       <div class="meta-row"><span>Round ${state.roundIndex + 1} of ${state.rounds} · ${escapeHtml(state.mode?.label || "SYNC")}</span><span id="chatTimer" class="timer">15s</span></div>
       <p class="eyebrow" style="margin-top:18px">${escapeHtml(state.mode?.instruction || "Read the room.")}</p>
       <h2 class="prompt">${escapeHtml(state.prompt.text)}</h2>
-      <div class="choices">${choices}</div>
+      <div class="choices" data-round-key="${escapeHtml(makePredictionKey(state.code, state.roundIndex + 1, state.deadline) || "")}">${choices}</div>
     </article>
     <article class="bubble you"><p class="copy" id="lockCopy">${locked ? "✓ Your pick is locked. Nobody else can see it yet." : "Pick privately. Reveal happens from the shared game state."}</p></article>
   `, {
@@ -247,6 +352,18 @@ function updateTimer(deadline) {
   timer.textContent = `${Math.ceil(ms / 1000)}s`;
 }
 
+function renderLocked() {
+  const locked = Object.keys(state.answers || {}).length;
+  const connected = state.players.filter((player) => player.connected).length;
+  shell(`
+    <article class="bubble">
+      <div class="meta-row"><span>Round ${state.roundIndex + 1} of ${state.rounds} · ${escapeHtml(state.mode?.label || "SYNC")}</span><span>LOCKED</span></div>
+      <h2 class="prompt">LOCKED 🔒 Revealing…</h2>
+      <p class="copy">${locked}/${connected} locked in. Answers stay private until the shared reveal.</p>
+    </article>
+  `);
+}
+
 function renderReveal(code, me) {
   const total = Math.max(1, state.lastResults?.totalAnswers || Object.keys(state.answers || {}).length);
   const rows = state.prompt.choices.map((choice, index) => {
@@ -259,7 +376,7 @@ function renderReveal(code, me) {
     <article class="bubble">
       <p class="eyebrow">Reveal · round ${state.roundIndex + 1}</p>
       <div class="sync-score">${state.lastResults?.syncPercent || 0}% <small style="font-size:14px;color:var(--muted)">room sync</small></div>
-      <div class="result-grid">${rows}</div>
+      <div class="result-grid" data-room-code="${escapeHtml(state.code)}" data-round-number="${state.roundIndex + 1}">${rows}</div>
     </article>
     <article class="bubble you">
       <h2>Your answer</h2>
@@ -286,14 +403,14 @@ function renderResults(code, me) {
       <p class="eyebrow">Final scores</p>
       <h2>${escapeHtml(ranking[0]?.name || "Nobody")} takes it.</h2>
       <div class="sync-score">${roomSync}% <small style="font-size:14px;color:var(--muted)">final room sync</small></div>
-      <div class="rankings">${rows}</div>
+      <div class="rankings" data-room-code="${escapeHtml(state.code)}">${rows}</div>
     </article>
     <article class="bubble you">
       <div class="action-grid">
         ${me.playerId === state.hostId ? `<button id="rematch" class="btn primary" type="button">Run it back</button>` : ""}
         <button id="newRoom" class="btn" type="button">New room</button>
       </div>
-      <p class="local-only">Chat Edition can add its own surface-only interactions later without changing scoring or room authority.</p>
+      <p class="local-only">Chat SYNC extras live on this surface only. Scoring and room authority stay shared.</p>
     </article>
   `, {
     after() {

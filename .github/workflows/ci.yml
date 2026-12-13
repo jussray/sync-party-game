@@ -3,7 +3,8 @@ name: core-proof
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited]
+    # Metadata edits are handled by Merge Review; they do not change the proof SHA.
+    types: [opened, synchronize, reopened]
   push:
     branches: [proof, main]
 
@@ -54,6 +55,7 @@ jobs:
           node --check src/control-room.js
           node --check src/growth-contract.js
           node --check src/growth-ledger.js
+          node --check src/leaderboard.js
           node --check src/worker.js
           node --check src/surfaces.js
           node --check src/multisurface-worker.js
@@ -72,6 +74,8 @@ jobs:
           python -m py_compile scripts/bugfinder.py scripts/secret_scan.py scripts/continuity_model_guard.py scripts/deploy_candidate_guard.py
       - name: Secret scan
         run: python scripts/secret_scan.py
+      - name: Verify historical workflow attempt observation contract
+        run: node --test scripts/observe-workflow-attempts.node-test.mjs
       - name: Pure game tests
         run: node --test test/*.test.mjs
       - name: Analytics Truth attack
@@ -85,7 +89,21 @@ jobs:
       - name: Install locked runtime dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The ephemeral Ubuntu runner includes a Microsoft apt feed that
+          # returned HTTP 403 on this exact PR, preventing Playwright install.
+          # Temporarily disable only source files referencing that feed in CI.
+          # Keep Playwright's real browser and OS-dependency installation intact.
+          for source in /etc/apt/sources.list.d/*; do
+            [ -f "$source" ] || continue
+            if grep -Fq 'packages.microsoft.com/ubuntu/24.04/prod' "$source"; then
+              echo "CI-only: setting aside unavailable Microsoft apt source"
+              sudo mv "$source" "$source.ci-disabled"
+            fi
+          done
+          npx playwright install --with-deps chromium
       - name: Two-browser Wrangler runtime proof
         run: npm run test:e2e
       - name: Preserve Live Site SYNC visual proof
@@ -116,4 +134,36 @@ jobs:
           path: |
             playwright-report/
             test-results/
+          if-no-files-found: ignore
+
+  multiplayer-attack:
+    # Seeded 8-player attack harness against the real Worker + Durable Object (wrangler dev, local mode):
+    # forged identities, duplicate/overwrite/simultaneous intents, refreshes, timer alarm, host drop, rematch.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout exact proof head
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.23.2"
+      - name: Install locked runtime dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Start local Worker + Durable Object
+        run: |
+          nohup npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler-dev.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8787/ && exit 0; sleep 1; done
+          cat wrangler-dev.log; exit 1
+      - name: Seeded 8-player attack harness
+        run: for seed in 7 11 23; do ATTACK_SEED=$seed ATTACK_GAMES=2 npm run attack:multiplayer; done
+      - name: Preserve Worker log on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: multiplayer-attack-wrangler-log
+          path: wrangler-dev.log
           if-no-files-found: ignore

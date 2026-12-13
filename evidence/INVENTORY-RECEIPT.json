@@ -1,0 +1,11 @@
+{
+  "application": "sync-party-game",
+  "repository": "jussray/sync-party-game",
+  "commitSHA": "745b3d309f1caa60eabf09a6b8778500fc60ea7a",
+  "criterion": "Ecosystem onboarding inventory: repository inventoried at an exact head with root structure and component presence read from the portfolio audit matrix; staged export set generated from the house skill sources.",
+  "observedAt": "2026-12-02T11:35:25Z",
+  "evidenceHash": "a8f603f301eb03fb6642d7cd61fe01ba68e9cae5a690b3eb1fa2530fe9c6d05a",
+  "evidenceSource": "Portfolio audit lane matrix (lanes/customer.json) \u2014 GitHub connector readbacks at the named head; exact payload preserved in coverage/matrix-snapshot.json",
+  "status": "VERIFIED",
+  "authorizationGranted": false
+}
