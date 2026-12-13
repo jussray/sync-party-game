@@ -105,6 +105,9 @@ export async function invokeProvider(env, input, fetchImpl = fetch) {
   }
   if (!response.ok) throw new Error(`${provider} provider failed with HTTP ${response.status}`);
   const parsed = await boundedJson(response, provider);
+  if (provider === 'openai' && parsed?.status !== 'completed') {
+    throw new Error('openai provider response not completed');
+  }
   const responseId = validId(parsed?.id);
   if (!responseId) throw new Error(`${provider} provider returned invalid response identity`);
   const text = outputText(provider, parsed);
