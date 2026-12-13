@@ -31,8 +31,27 @@ export function providerStates(env = {}) {
 async function boundedJson(response, provider) {
   const declared = Number(response.headers.get('content-length') || 0);
   if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) throw new Error(`${provider} response too large`);
-  const text = await response.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) throw new Error(`${provider} response too large`);
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error(`${provider} returned invalid JSON`);
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > MAX_RESPONSE_BYTES) {
+        // Do not wait on a potentially stalled cancellation handshake.
+        void reader.cancel().catch(() => {});
+        throw new Error(`${provider} response too large`);
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
   try { return JSON.parse(text); } catch { throw new Error(`${provider} returned invalid JSON`); }
 }
 
