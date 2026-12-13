@@ -30,7 +30,10 @@ export function providerStates(env = {}) {
 
 async function boundedJson(response, provider) {
   const declared = Number(response.headers.get('content-length') || 0);
-  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) throw new Error(`${provider} response too large`);
+  if (Number.isFinite(declared) && declared > MAX_RESPONSE_BYTES) {
+    void response.body?.cancel().catch(() => {});
+    throw new Error(`${provider} response too large`);
+  }
   const reader = response.body?.getReader();
   if (!reader) throw new Error(`${provider} returned invalid JSON`);
   const decoder = new TextDecoder();
