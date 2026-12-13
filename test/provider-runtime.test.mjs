@@ -20,7 +20,7 @@ test('OpenAI invocation returns provider evidence', async () => {
     assert.equal(String(url), 'https://api.openai.com/v1/responses');
     assert.equal(init.headers.authorization, 'Bearer openai-key');
     assert.doesNotMatch(String(init.body), /openai-key/);
-    return new Response(JSON.stringify({ id: 'resp_sync_1', output_text: 'sync result' }), { status: 200 });
+    return new Response(JSON.stringify({ id: 'resp_sync_1', status: 'completed', output_text: 'sync result' }), { status: 200 });
   };
   const result = await invokeProvider({ OPENAI_API_KEY: 'openai-key' }, { provider: 'openai', prompt: 'review this round' }, fetchMock);
   assert.equal(result.evidenceRef, 'provider:openai:resp_sync_1');
@@ -51,7 +51,7 @@ test('oversized streaming response is cancelled before buffering the entire body
 });
 
 test('valid multibyte JSON split across chunks is decoded correctly', async () => {
-  const bytes = new TextEncoder().encode(JSON.stringify({id: 'resp_test', output_text: 'café 🎮'}));
+  const bytes = new TextEncoder().encode(JSON.stringify({id: 'resp_test', status: 'completed', output_text: 'café 🎮'}));
   const body = new ReadableStream({start(controller) {
     for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
     controller.close();
@@ -67,4 +67,12 @@ test('oversized declared response cancels the unread body', async () => {
   await assert.rejects(() => invokeProvider({ OPENAI_API_KEY: 'fake' },
     { provider: 'openai', prompt: 'test' }, async () => response), /response too large/);
   assert.equal(cancelled, true);
+});
+
+test('OpenAI non-completed responses cannot produce successful evidence', async () => {
+  for (const status of ['incomplete', 'failed', 'cancelled', 'queued', 'in_progress', undefined]) {
+    const response = new Response(JSON.stringify({ id: 'resp_partial', status, output_text: 'partial' }));
+    await assert.rejects(() => invokeProvider({ OPENAI_API_KEY: 'fake' },
+      { provider: 'openai', prompt: 'test' }, async () => response), /openai provider response not completed/);
+  }
 });
