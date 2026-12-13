@@ -32,3 +32,30 @@ test('restricted context is rejected before provider use', async () => {
     provider: 'muse', prompt: 'private context', sensitivity: 'restricted'
   }, async () => { throw new Error('should not run'); }), /sensitive_context_not_authorized/);
 });
+
+test('oversized streaming response is cancelled before buffering the entire body', async () => {
+  let cancelled = false;
+  let pulled = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      pulled++;
+      controller.enqueue(new Uint8Array(32768).fill(65));
+      if (pulled === 12) controller.close();
+    },
+    cancel() { cancelled = true; }
+  });
+  await assert.rejects(() => invokeProvider({ OPENAI_API_KEY: 'fake' },
+    { provider: 'openai', prompt: 'test' }, async () => new Response(body)), /response too large/);
+  assert.equal(cancelled, true);
+  assert.ok(pulled < 12);
+});
+
+test('valid multibyte JSON split across chunks is decoded correctly', async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify({id: 'resp_test', output_text: 'café 🎮'}));
+  const body = new ReadableStream({start(controller) {
+    for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));
+    controller.close();
+  }});
+  const result = await invokeProvider({ OPENAI_API_KEY: 'fake' }, {provider: 'openai', prompt: 'test'}, async () => new Response(body));
+  assert.equal(result.text, 'café 🎮');
+});
