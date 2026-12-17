@@ -1,0 +1,151 @@
+/* Ethereal cinematic layer — SYNC Party "Aurora Arena" variant.
+   JussCo glass-scrolling system, rooted in Live Site SYNC canon:
+   deep navy arena, cyan/magenta aurora veils, violet depth.
+   Decoration only. Content is fully visible without animation support
+   (no hidden start states), keyframes animate transform/opacity only,
+   and the reduced-motion + reduced-transparency kill switches ship in
+   this same file. Audio is untouched: it stays muted by default and
+   starts only on the player's gesture; the visuals below merely match
+   its state (calm drift muted, beat pulse when sound is on). */
+
+html { scroll-behavior: smooth; }
+
+/* Aurora veils drifting behind the arena */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -25%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 34% at 18% 22%, rgba(41, 217, 255, .20), transparent 70%),
+    radial-gradient(38% 32% at 84% 16%, rgba(255, 54, 170, .18), transparent 70%),
+    radial-gradient(55% 42% at 50% 92%, rgba(143, 77, 255, .24), transparent 72%);
+  animation: aurora-drift 26s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift {
+  from { transform: translate3d(-2.5%, -1.5%, 0) scale(1); opacity: .75; }
+  to   { transform: translate3d(2.5%, 2%, 0) scale(1.08); opacity: 1; }
+}
+.topbar, .shell, #more-sync, .fingerprint { position: relative; z-index: 1; }
+
+/* Glass scrolling chrome */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: linear-gradient(180deg, rgba(10, 16, 48, .72), rgba(6, 10, 42, .55));
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  border-bottom: 1px solid rgba(110, 150, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(210, 235, 255, .12);
+}
+
+/* Hero breathe: aurora halo behind the title band */
+.fl-hero::before {
+  content: "";
+  position: absolute;
+  inset: -6% 4% auto;
+  height: 72%;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(50% 60% at 32% 45%, rgba(41, 217, 255, .26), transparent 70%),
+    radial-gradient(50% 60% at 70% 40%, rgba(255, 54, 170, .24), transparent 70%);
+  animation: arena-breathe 7s ease-in-out infinite alternate;
+}
+@keyframes arena-breathe {
+  from { transform: scale(.96) translateY(0); opacity: .65; }
+  to   { transform: scale(1.05) translateY(-8px); opacity: 1; }
+}
+
+/* Glass cards */
+.fl-features > div, .mode-tile, .sync-world, .fl-board,
+.game-card, .quick-how, #audioDialog {
+  background: linear-gradient(150deg, rgba(22, 32, 78, .66), rgba(7, 12, 40, .58));
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  border: 1px solid rgba(110, 150, 255, .38);
+  box-shadow: inset 0 1px 0 rgba(210, 235, 255, .14),
+              0 18px 44px -22px rgba(0, 0, 0, .65);
+}
+.choice {
+  background: linear-gradient(140deg, rgba(34, 46, 102, .55), rgba(10, 16, 48, .5));
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+}
+
+/* Tactile feedback: transform/opacity only, never delays play */
+.btn, .mode-tile, .sync-world, .choice, .icon-btn {
+  transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .3s ease;
+}
+.btn:hover, .sync-world:hover { transform: translateY(-2px); }
+.btn:active, .choice:active { transform: translateY(0) scale(.985); }
+
+/* Audio+animation match: sound is muted by default and gesture-only
+   (public/audio.js). When the player turns it on, the existing toggle
+   flips aria-pressed and the arena pulses at beat tempo; muted, the
+   arena stays in its calm drift. */
+#soundToggle[aria-pressed="true"] {
+  border-color: rgba(255, 54, 170, .75);
+  animation: beat-pulse .6s ease-in-out infinite alternate;
+}
+body:has(#soundToggle[aria-pressed="true"]) .fl-hero::before {
+  animation-duration: 1.2s;
+}
+@keyframes beat-pulse {
+  from { transform: scale(1); opacity: .88; }
+  to   { transform: scale(1.07); opacity: 1; }
+}
+
+/* Scroll reveal: progressive enhancement only. Without view-timeline
+   support everything renders in its final, fully visible state. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fl-features > div, .mode-tile, .sync-world, .faq-item, .fl-board {
+      animation: arena-scroll-reveal .7s cubic-bezier(.2, .7, .2, 1) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+@keyframes arena-scroll-reveal {
+  from { opacity: .65; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Aurora scrollbar */
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #060a2a; }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #29d9ff, #8f4dff, #ff36aa);
+  border-radius: 999px;
+}
+
+/* Light theme: same glass, daylight strength */
+html[data-theme="light"] body::before { opacity: .45; }
+html[data-theme="light"] .topbar {
+  background: linear-gradient(180deg, rgba(244, 247, 255, .78), rgba(237, 241, 255, .6));
+}
+html[data-theme="light"] .fl-features > div,
+html[data-theme="light"] .mode-tile,
+html[data-theme="light"] .sync-world,
+html[data-theme="light"] .game-card {
+  background: linear-gradient(150deg, rgba(255, 255, 255, .72), rgba(230, 235, 251, .6));
+}
+
+/* Kill switches */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body::before, .fl-hero::before { display: none; }
+  .topbar, .fl-features > div, .mode-tile, .sync-world, .fl-board,
+  .game-card, .quick-how, #audioDialog, .choice {
+    background: #0a1233;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
