@@ -1,5 +1,24 @@
 # Sync Party
 
+## Current production reality — 2026-12-20
+
+**Current main:** `1e0fdb4d651613705b462d29076062d57c18f7f5`.
+
+<badge>VERIFIED</badge> The [exact-SHA production deployment and full Playwright proof](https://github.com/jussray/sync-party-game/actions/runs/50335427583) succeeded for this same main SHA at `https://sync-party-game.mcgill-raylene.workers.dev`.
+
+The production Playwright run verified:
+- Exact deployed source identity.
+- Sync Control Room runtime and privacy boundary.
+- Phone and laptop player paths.
+- Hidden-choice privacy and reconnect.
+- Five rounds, results, and same-room rematch.
+- Durable Object timeout alarm.
+
+The [multiplayer attack suite](https://github.com/jussray/sync-party-game/actions/runs/50334913109) also passed three seeded runs of two eight-player games each. It reported convergent room state without lost, overwritten, leaked, forged, or double-advanced state.
+
+**Scope limits:** This proves the tested Live Site edition and tested public Worker endpoint at the recorded SHA. It does not automatically prove every custom-domain route, every edition, Amazon/Fire TV/Alexa adapters, or a future deployment after main changes. The Chat Edition and Lovable edition have separate clients and runtime boundaries described below. Re-run exact-SHA production Playwright after any source or deployment change.
+
+
 Sync Party is a reusable real-time multiplayer party-game system. The product identity is competition-independent: players join quickly, make private choices under time pressure, reveal together, score from one authoritative room state, and replay without rebuilding the room.
 
 ## North Star
