@@ -2,7 +2,7 @@
 
 ## Current production reality — 2026-12-20
 
-**Current main:** `1e0fdb4d651613705b462d29076062d57c18f7f5`.
+**Application-code commit deployed and tested:** `1e0fdb4d651613705b462d29076062d57c18f7f5`. Subsequent README-only commits do not change that tested application code.
 
 **VERIFIED** The [exact-SHA production deployment and full Playwright proof](https://github.com/jussray/sync-party-game/actions/runs/50335427583) succeeded for this same main SHA at `https://sync-party-game.mcgill-raylene.workers.dev`.
 
