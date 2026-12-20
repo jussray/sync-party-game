@@ -4,7 +4,7 @@
 
 **Current main:** `1e0fdb4d651613705b462d29076062d57c18f7f5`.
 
-<badge>VERIFIED</badge> The [exact-SHA production deployment and full Playwright proof](https://github.com/jussray/sync-party-game/actions/runs/50335427583) succeeded for this same main SHA at `https://sync-party-game.mcgill-raylene.workers.dev`.
+**VERIFIED** The [exact-SHA production deployment and full Playwright proof](https://github.com/jussray/sync-party-game/actions/runs/50335427583) succeeded for this same main SHA at `https://sync-party-game.mcgill-raylene.workers.dev`.
 
 The production Playwright run verified:
 - Exact deployed source identity.
