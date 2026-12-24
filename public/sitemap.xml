@@ -2,4 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://sync.jussco.company/</loc></url>
   <url><loc>https://sync.jussco.company/chat/</loc></url>
+  <url><loc>https://sync.jussco.company/modes/</loc></url>
+  <url><loc>https://sync.jussco.company/features/</loc></url>
+  <url><loc>https://sync.jussco.company/how-it-works/</loc></url>
+  <url><loc>https://sync.jussco.company/worlds/</loc></url>
 </urlset>
