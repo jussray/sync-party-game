@@ -39,9 +39,10 @@ export type RoomSocketMessage =
   | { type: 'ERROR'; error?: string; message?: string };
 
 function origin(): string {
+  // Native exports do not require a build-time override to reach the same
+  // canonical game authority as the no-install web experience.
   const value = process.env.EXPO_PUBLIC_SYNC_PARTY_ORIGIN?.trim().replace(/\/$/, '');
-  if (!value) throw new Error('Sync Party mobile needs EXPO_PUBLIC_SYNC_PARTY_ORIGIN.');
-  return value;
+  return value || 'https://sync.jussco.company';
 }
 
 async function postJson(path: string, body: Record<string, unknown>): Promise<RoomSession> {
