@@ -9,7 +9,10 @@ test("existing home links to real pages, not disclosure anchors",()=>{
     assert.ok(home.includes('href="/'+path+'/"'));
     assert.ok(app.includes('href="/'+path+'/"'));
   }
-  assert.doesNotMatch(home, /href="#(?:app|features|modes|how|sync-worlds)"/);
+  const headerNav = home.match(/<nav class="fl-nav"[^>]*>[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(headerNav);
+  assert.doesNotMatch(headerNav, /href="#(?:app|features|modes|how|sync-worlds)"/);
+  assert.match(home, /href="#app" aria-label="Live Site SYNC, play/);
   for(const control of ["createForm","joinForm","joinCode","joinName","createName"]) assert.ok(app.includes('id="'+control+'"'));
   assert.match(app,/history\.pushState\(\{\}, "", `\/\?room=/);
 });
