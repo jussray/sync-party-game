@@ -119,3 +119,36 @@ body:has(.cf-home) { background: radial-gradient(70% 50% at 70% 10%, rgba(116, 7
   .cf-people { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; gap: 16px 10px; }
   .cf-face { width: 48px; } .cf-person.you .cf-face { width: 56px; }
 }
+
+/* === Lake-water standard (Ray Dec 30): in-app games get lake-water
+   backgrounds like her sites (mermaid lake). Brand per product preserved:
+   Sync cyan/magenta/violet glass stays; lake is the water beneath it.
+   Decoration only: pointer-events none, never blocks play or words,
+   content fully visible without animation, reduced-motion/transparency
+   kill switches below. Scene: jussco.company lake (home-scene.webp). === */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(10,16,48,.38), rgba(6,20,44,.62) 58%, rgba(4,26,48,.82)),
+    url("https://www.jussco.company/assets/home-scene.webp") center top / cover no-repeat,
+    radial-gradient(90% 60% at 50% 108%, rgba(47,224,255,.34), transparent 62%),
+    #07142e;
+}
+body::before { z-index: -1; }
+@keyframes lake-water-drift {
+  from { transform: translateY(0) scale(1.02); opacity: .92; }
+  to   { transform: translateY(-1.2%) scale(1.05); opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body::after { animation: lake-water-drift 14s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { animation: none !important; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body::after { display: none; }
+}
