@@ -126,6 +126,7 @@ body:has(.cf-home) { background: radial-gradient(70% 50% at 70% 10%, rgba(116, 7
    Decoration only: pointer-events none, never blocks play or words,
    content fully visible without animation, reduced-motion/transparency
    kill switches below. Scene: jussco.company lake (home-scene.webp). === */
+body { background: transparent; }
 body::after {
   content: "";
   position: fixed;

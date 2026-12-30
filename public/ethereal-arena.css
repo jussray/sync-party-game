@@ -156,6 +156,7 @@ html[data-theme="light"] .game-card {
    Decoration only: pointer-events none, never blocks play or words,
    content fully visible without animation, reduced-motion/transparency
    kill switches below. Scene: jussco.company lake (home-scene.webp). === */
+body { background: transparent; }
 body::after {
   content: "";
   position: fixed;
