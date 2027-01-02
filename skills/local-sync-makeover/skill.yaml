@@ -1,0 +1,15 @@
+name: local_sync_makeover
+title: SYNC Party Game Experience Makeover OS
+description: "Modernize the SYNC multiplayer journey using existing game rules, assets, and browser proof."
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+operating_mode: product-modernization
+authority: non_authorizing
+kill_switches:
+  - global-founder-stop
+  - repository-stop
+  - project-stop
+  - privacy-security-stop
+  - operation-stop
