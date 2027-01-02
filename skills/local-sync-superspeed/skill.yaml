@@ -1,0 +1,15 @@
+name: local_sync_superspeed
+title: SYNC Party Superspeed Multiplayer OS
+description: "Accelerate bounded multiplayer repairs with exact-head tests and Playwright proof."
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+operating_mode: execution-acceleration
+authority: non_authorizing
+kill_switches:
+  - global-founder-stop
+  - repository-stop
+  - project-stop
+  - privacy-security-stop
+  - operation-stop
