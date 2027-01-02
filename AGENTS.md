@@ -39,10 +39,10 @@ plus the one unblocking action named — never silence, never a faked fix.
 Full charter: `.github/agents/reds-implant.agent.md`.
 
 
-## Superthink, Superspeed, and Makeover
+## Public founder OS command identifiers
 
-- `/superthink` runs Game State Frame → Protocol Architecture → Multiplayer Redteam → Decision Receipt.
-- `/superspeed` runs Quickscan → Game Sprint → Parallel Lanes → Proof.
-- `/makeover` runs Reality → Journey → Visual Direction → Build → Browser Proof → Review.
+- `/superthink`: request a strategic review.
+- `/superspeed`: request bounded execution planning and proof review.
+- `/makeover`: request a product-experience review.
 
-Use the `skills/local-sync-*` contracts. Durable Object state remains the only gameplay authority. Control Room is observational; privacy-safe evidence must not expose room codes, player names, reconnect tokens, or answers. Every user-facing change needs exact-head Playwright proof.
+Detailed tiers, frameworks, prompts, and repository-specific methods remain in the private founder-controlled profile source. If unavailable, remain read-only. Durable Object state remains gameplay authority; the Control Room is observational. No command grants game-state mutation or deployment authority.
