@@ -37,3 +37,12 @@ never parked as a report. Never merge over a blocked mandatory gate or a
 red exact head. A credential- or founder-gated red gets a full diagnosis
 plus the one unblocking action named — never silence, never a faked fix.
 Full charter: `.github/agents/reds-implant.agent.md`.
+
+
+## Superthink, Superspeed, and Makeover
+
+- `/superthink` runs Game State Frame → Protocol Architecture → Multiplayer Redteam → Decision Receipt.
+- `/superspeed` runs Quickscan → Game Sprint → Parallel Lanes → Proof.
+- `/makeover` runs Reality → Journey → Visual Direction → Build → Browser Proof → Review.
+
+Use the `skills/local-sync-*` contracts. Durable Object state remains the only gameplay authority. Control Room is observational; privacy-safe evidence must not expose room codes, player names, reconnect tokens, or answers. Every user-facing change needs exact-head Playwright proof.
