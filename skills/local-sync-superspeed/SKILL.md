@@ -1,21 +1,20 @@
-# SYNC Party Superspeed Multiplayer OS
+---
+name: superspeed
+description: Public command registration for bounded execution planning and proof review. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-## Mission
-Repair one multiplayer defect quickly while preserving game-state authority and exact browser proof.
+# /superspeed
 
-## Tiers
-1. **Quickscan:** inspect the exact room transition, branch, SHA, failing test, and runtime witness.
-2. **Game Sprint:** patch one root cause without bypassing the Durable Object.
-3. **Parallel Lanes:** run independent protocol, accessibility, and UI inspections; serialize shared-state edits.
-4. **Proof:** run node tests, multiplayer attack suite, and Playwright for affected game paths on exact head.
+Public command identifier only.
 
-## Commands
-- `/superspeed`
-- `/superspeed quickscan`
-- `/superspeed game-state`
-- `/superspeed reconnect`
-- `/superspeed multiplayer`
-- `/superspeed proof`
+- Purpose: request bounded execution planning and proof review for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
 
-## Authority and killswitches
-Do not move game authority into the Control Room, bypass room ownership, expose player data, or skip exact-head browser proof. No production deploy or public release without exact approval. Global, repository, privacy/security, and operation stops fail closed.
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
