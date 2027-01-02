@@ -1,0 +1,15 @@
+name: local_sync_superthink
+title: SYNC Party Game Integrity Superthink OS
+description: "Reason about multiplayer state, Durable Object authority, reconnect integrity, and game safety."
+include_in_prompt: true
+availability:
+  confidential_vm: true
+  needs_speech: false
+operating_mode: strategic
+authority: non_authorizing
+kill_switches:
+  - global-founder-stop
+  - repository-stop
+  - project-stop
+  - privacy-security-stop
+  - operation-stop
