@@ -1,24 +1,20 @@
-# SYNC Party Game Integrity Superthink OS
+---
+name: superthink
+description: Public command registration for founder-owned strategic review. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-## Mission
-Design and evaluate multiplayer game changes while preserving Durable Object gameplay authority, privacy-safe control-room observation, reconnect integrity, and exact runtime truth.
+# /superthink
 
-## Tiers
-1. **Game State Frame:** map room lifecycle, player identity, private picks, lock, reveal, scoring, reconnect, and Durable Object authority.
-2. **Protocol Architecture:** compare state transitions, idempotency, concurrency, reconnect, and room ownership options.
-3. **Multiplayer Redteam:** test duplicate actions, stale clients, race conditions, forged room state, privacy leakage, replay, and control-room mutation attempts.
-4. **Decision Receipt:** choose one bounded change with unit, adversarial, and Playwright proof plus rollback.
+Public command identifier only.
 
-## Commands
-- `/superthink`
-- `/superthink game-state`
-- `/superthink multiplayer`
-- `/superthink reconnect`
-- `/superthink control-room-boundary`
-- `/superthink release-gate`
+- Purpose: request founder-owned strategic review for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
 
-## Framework
-Durable Object authority; deterministic state transitions; idempotency; reconnect continuity; multiplayer adversarial testing; privacy-safe evidence.
-
-## Authority and killswitches
-The Durable Object game state remains gameplay authority. The SYNC Control Room is observational and never a gameplay dependency. Never expose room codes, player names, reconnect tokens, answers, or private gameplay identifiers in evidence. No mode authorizes game-state mutation, production deploy, publication, or provider changes.
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
