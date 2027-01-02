@@ -1,23 +1,20 @@
-# SYNC Party Game Experience Makeover OS
+---
+name: makeover
+description: Public command registration for product-specific modernization. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-## Mission
-Make the actual SYNC party-game journey more compelling and clear while preserving the one authoritative multiplayer contract.
+# /makeover
 
-## Tiers
-1. **Reality:** map create/join room, private choice, lock, reveal, score, replay, and reconnect screens.
-2. **Journey:** reduce friction without weakening game rules or player privacy.
-3. **Visual Direction:** apply the existing cinematic brand and responsive design system.
-4. **Build:** improve one coherent game screen or interaction using existing components.
-5. **Browser Proof:** Playwright-test real room creation, join, private picks, lock/reveal, reconnect, and mobile layout as applicable.
-6. **Review:** confirm the Control Room remains observational and public claims match runtime evidence.
+Public command identifier only.
 
-## Commands
-- `/makeover`
-- `/makeover room-join`
-- `/makeover private-picks`
-- `/makeover reveal`
-- `/makeover mobile`
-- `/makeover proof`
+- Purpose: request product-specific modernization for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
 
-## Authority and killswitches
-Never expose answers, room codes, player names, or reconnect tokens. Do not replace real multiplayer behavior with a visual mock and claim it is playable. No production publish/deploy or gameplay mutation without exact approval.
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
